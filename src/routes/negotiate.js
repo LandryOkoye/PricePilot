@@ -3,6 +3,26 @@ const { negotiate } = require('../engine/negotiationEngine');
 
 const router = express.Router();
 
+// Display-only rounding for the HTTP layer. negotiationEngine.js keeps its
+// full-precision math untouched — this only shapes what goes out over the wire.
+function roundPrice(value) {
+  return Number(value.toFixed(2));
+}
+
+// Reasoning is free text, so any embedded price is rounded by matching
+// decimal numbers directly rather than reaching into the engine's internals.
+function roundPricesInReasoning(text) {
+  return text.replace(/-?\d+\.\d+/g, (match) => Number(match).toFixed(2));
+}
+
+function formatForResponse(result) {
+  return {
+    ...result,
+    recommended_price: roundPrice(result.recommended_price),
+    reasoning: roundPricesInReasoning(result.reasoning),
+  };
+}
+
 router.post('/', (req, res) => {
   const { task_category, floor_price } = req.body;
 
@@ -26,7 +46,7 @@ router.post('/', (req, res) => {
   }
 
   res.json({
-    ...result,
+    ...formatForResponse(result),
     payment: req.payment,
     served_at: new Date().toISOString(),
   });
