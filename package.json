@@ -1,0 +1,17 @@
+{
+  "name": "dynamic-pricing-negotiator",
+  "version": "0.1.0",
+  "description": "OKX.AI A2MCP service for dynamic pricing negotiation",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "jest"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2"
+  },
+  "devDependencies": {
+    "jest": "^29.7.0"
+  }
+}
