@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>dynamic-pricing-negotiator — test UI</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 20px;
+    color: #1a1a1a;
+    background: #f7f7f7;
+  }
+  h1 { font-size: 20px; margin-bottom: 4px; }
+  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #444; }
+  section {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .mode-badge {
+    display: inline-block;
+    font-weight: bold;
+    font-size: 14px;
+    padding: 6px 14px;
+    border-radius: 4px;
+    margin-bottom: 16px;
+    letter-spacing: 0.03em;
+  }
+  .mode-mock { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; }
+  .mode-live { background: #f8d7da; color: #58151c; border: 1px solid #f1aeb5; }
+  .mode-unknown { background: #e2e3e5; color: #41464b; border: 1px solid #d3d6d8; }
+
+  label { display: block; font-size: 12px; color: #555; margin-bottom: 2px; }
+  .field { margin-bottom: 10px; }
+  input {
+    width: 100%;
+    padding: 6px 8px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+  }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+
+  button {
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    border: 1px solid #333;
+    background: #222;
+    color: #fff;
+    cursor: pointer;
+    margin-right: 8px;
+  }
+  button.secondary { background: #fff; color: #222; }
+  button.danger { background: #b02a37; border-color: #b02a37; }
+
+  pre {
+    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+    font-size: 13px;
+    background: #1e1e1e;
+    color: #d4d4d4;
+    padding: 12px;
+    border-radius: 4px;
+    overflow-x: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  .panel-402 {
+    border: 2px solid #b02a37;
+    background: #fff5f5;
+    padding: 12px;
+    border-radius: 6px;
+    margin-top: 12px;
+  }
+  .panel-402 h3 { margin: 0 0 8px; color: #b02a37; }
+
+  .key-fields {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .key-fields .item {
+    background: #f0f4f8;
+    border-radius: 4px;
+    padding: 10px;
+  }
+  .key-fields .label { font-size: 11px; color: #666; text-transform: uppercase; }
+  .key-fields .value { font-size: 18px; font-weight: bold; margin-top: 2px; }
+  .status-counter { color: #b8860b; }
+  .status-accept { color: #1a7d3c; }
+  .status-walk_away { color: #b02a37; }
+
+  .reasoning-box {
+    font-size: 17px;
+    line-height: 1.4;
+    background: #f0f4f8;
+    border-radius: 4px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; }
+  th { color: #555; font-weight: 600; }
+  .mono { font-family: Consolas, Menlo, monospace; }
+
+  .hidden { display: none; }
+  .muted { color: #888; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<h1>dynamic-pricing-negotiator — test UI</h1>
+<p class="muted">Developer testing tool. Not the production ASP interface.</p>
+
+<div id="modeBadge" class="mode-badge mode-unknown">MODE: LOADING…</div>
+
+<section>
+  <h2>Negotiation Request</h2>
+  <div class="grid">
+    <div class="field">
+      <label>task_category</label>
+      <input id="task_category" type="text" value="data-labeling">
+    </div>
+    <div class="field">
+      <label>requester_id</label>
+      <input id="requester_id" type="text" value="req-42">
+    </div>
+    <div class="field">
+      <label>floor_price</label>
+      <input id="floor_price" type="number" value="50">
+    </div>
+    <div class="field">
+      <label>target_price</label>
+      <input id="target_price" type="number" value="100">
+    </div>
+    <div class="field">
+      <label>deadline_hours (optional)</label>
+      <input id="deadline_hours" type="number" value="24">
+    </div>
+    <div class="field">
+      <label>market_reference_price (optional)</label>
+      <input id="market_reference_price" type="number" value="90">
+    </div>
+    <div class="field">
+      <label>round</label>
+      <input id="round" type="number" value="0">
+    </div>
+    <div class="field">
+      <label>requester_last_offer (only used when round &gt; 0)</label>
+      <input id="requester_last_offer" type="number" placeholder="e.g. 90">
+    </div>
+  </div>
+
+  <button id="sendBtn" onclick="sendRequest()">Send Request</button>
+  <button class="secondary" onclick="newNegotiation()">New Negotiation</button>
+
+  <div id="panel402" class="panel-402 hidden">
+    <h3>402 — Payment Required</h3>
+    <pre id="challengeJson"></pre>
+    <button onclick="attachPaymentAndRetry()">Simulate Payment &amp; Retry</button>
+  </div>
+
+  <div id="errorPanel" class="panel-402 hidden">
+    <h3>Request Error</h3>
+    <pre id="errorJson"></pre>
+  </div>
+</section>
+
+<section id="responseSection" class="hidden">
+  <h2>Response</h2>
+  <div class="key-fields">
+    <div class="item">
+      <div class="label">Status</div>
+      <div id="fieldStatus" class="value">—</div>
+    </div>
+    <div class="item">
+      <div class="label">Recommended Price</div>
+      <div id="fieldPrice" class="value">—</div>
+    </div>
+    <div class="item">
+      <div class="label">Round</div>
+      <div id="fieldRound" class="value">—</div>
+    </div>
+    <div class="item">
+      <div class="label">Payment Tx</div>
+      <div id="fieldTx" class="value mono" style="font-size:12px;">—</div>
+    </div>
+  </div>
+  <div id="reasoningBox" class="reasoning-box"></div>
+  <pre id="responseJson"></pre>
+</section>
+
+<section>
+  <h2>Negotiation History (this session)</h2>
+  <table>
+    <thead>
+      <tr><th>Round</th><th>requester_last_offer sent</th><th>Status</th><th>Recommended Price</th></tr>
+    </thead>
+    <tbody id="historyBody">
+      <tr><td colspan="4" class="muted">No requests yet.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Payment Log</h2>
+  <button class="secondary" onclick="refreshPaymentsLog()">Refresh</button>
+  <table style="margin-top:10px;">
+    <thead>
+      <tr><th>Timestamp</th><th>mockTxHash</th><th>Amount</th></tr>
+    </thead>
+    <tbody id="paymentsBody">
+      <tr><td colspan="3" class="muted">Not loaded yet — click Refresh.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<script>
+  let history = [];
+  let lastRequestBody = null;
+
+  function readFormBody() {
+    const num = (id) => {
+      const v = document.getElementById(id).value;
+      return v === '' ? undefined : Number(v);
+    };
+    const str = (id) => document.getElementById(id).value;
+
+    const round = num('round') ?? 0;
+    const body = {
+      task_category: str('task_category'),
+      floor_price: num('floor_price'),
+      target_price: num('target_price'),
+      requester_context: {
+        requester_id: str('requester_id'),
+        deadline_hours: num('deadline_hours'),
+      },
+      market_reference_price: num('market_reference_price'),
+      round,
+    };
+    if (round > 0) {
+      body.requester_last_offer = num('requester_last_offer');
+    }
+    return body;
+  }
+
+  function showPanel(id, show) {
+    document.getElementById(id).classList.toggle('hidden', !show);
+  }
+
+  async function sendRequest() {
+    showPanel('panel402', false);
+    showPanel('errorPanel', false);
+    const body = readFormBody();
+    lastRequestBody = body;
+    await postNegotiate(body, /* withPayment */ false);
+  }
+
+  async function attachPaymentAndRetry() {
+    // ---- REAL PAYMENT SWAP POINT ----
+    // In mock-x402 mode, this fakes payment by sending an X-PAYMENT header
+    // with a placeholder value; the server accepts anything non-empty.
+    // When wiring up real okx-x402, replace the header line below with an
+    // actual wallet-signed payment payload obtained from the OKX x402
+    // facilitator flow, instead of the hardcoded string.
+    showPanel('panel402', false);
+    await postNegotiate(lastRequestBody, /* withPayment */ true);
+    // ---- END REAL PAYMENT SWAP POINT ----
+  }
+
+  async function postNegotiate(body, withPayment) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (withPayment) {
+      headers['X-PAYMENT'] = 'fake-payment-payload';
+    }
+
+    let res, data;
+    try {
+      res = await fetch('/negotiate', { method: 'POST', headers, body: JSON.stringify(body) });
+      data = await res.json();
+    } catch (err) {
+      showError({ error: 'Network error: ' + err.message });
+      return;
+    }
+
+    if (res.status === 402) {
+      document.getElementById('challengeJson').textContent = JSON.stringify(data, null, 2);
+      showPanel('panel402', true);
+      showPanel('responseSection', false);
+      return;
+    }
+
+    if (res.status >= 400) {
+      showError(data);
+      return;
+    }
+
+    handleNegotiateResponse(data, body);
+  }
+
+  function showError(data) {
+    document.getElementById('errorJson').textContent = JSON.stringify(data, null, 2);
+    showPanel('errorPanel', true);
+    showPanel('responseSection', false);
+  }
+
+  function handleNegotiateResponse(data, requestBody) {
+    document.getElementById('fieldStatus').textContent = data.status;
+    document.getElementById('fieldStatus').className = 'value status-' + data.status;
+    document.getElementById('fieldPrice').textContent = data.recommended_price;
+    document.getElementById('fieldRound').textContent = data.round;
+    document.getElementById('fieldTx').textContent = data.payment ? data.payment.mockTxHash : '—';
+    document.getElementById('reasoningBox').textContent = data.reasoning;
+    document.getElementById('responseJson').textContent = JSON.stringify(data, null, 2);
+    showPanel('responseSection', true);
+
+    history.push({
+      round: data.round,
+      requester_last_offer: requestBody.requester_last_offer ?? '—',
+      status: data.status,
+      recommended_price: data.recommended_price,
+    });
+    renderHistory();
+
+    // Convenience: bump the round field for the next request in the sequence.
+    document.getElementById('round').value = data.round + 1;
+  }
+
+  function renderHistory() {
+    const body = document.getElementById('historyBody');
+    if (history.length === 0) {
+      body.innerHTML = '<tr><td colspan="4" class="muted">No requests yet.</td></tr>';
+      return;
+    }
+    body.innerHTML = history.map((h) => `
+      <tr>
+        <td>${h.round}</td>
+        <td>${h.requester_last_offer}</td>
+        <td>${h.status}</td>
+        <td>${h.recommended_price}</td>
+      </tr>
+    `).join('');
+  }
+
+  function newNegotiation() {
+    history = [];
+    renderHistory();
+    document.getElementById('round').value = 0;
+    document.getElementById('requester_last_offer').value = '';
+    showPanel('panel402', false);
+    showPanel('errorPanel', false);
+    showPanel('responseSection', false);
+  }
+
+  async function refreshPaymentsLog() {
+    const body = document.getElementById('paymentsBody');
+    try {
+      const res = await fetch('/payments/log');
+      const data = await res.json();
+      const payments = data.payments || [];
+      if (payments.length === 0) {
+        body.innerHTML = '<tr><td colspan="3" class="muted">No payments logged yet.</td></tr>';
+        return;
+      }
+      body.innerHTML = payments.map((p) => `
+        <tr>
+          <td>${p.timestamp}</td>
+          <td class="mono">${p.mockTxHash}</td>
+          <td>${p.amount !== undefined ? p.amount : '—'}</td>
+        </tr>
+      `).join('');
+    } catch (err) {
+      body.innerHTML = '<tr><td colspan="3" class="muted">Failed to load: ' + err.message + '</td></tr>';
+    }
+  }
+
+  async function loadMode() {
+    const badge = document.getElementById('modeBadge');
+    try {
+      const res = await fetch('/config/mode');
+      const data = await res.json();
+      const mode = data.paymentMode || 'unknown';
+      badge.textContent = 'MODE: ' + mode.toUpperCase();
+      badge.className = 'mode-badge ' + (mode === 'mock-x402' ? 'mode-mock' : 'mode-live');
+    } catch (err) {
+      badge.textContent = 'MODE: UNKNOWN (failed to load)';
+      badge.className = 'mode-badge mode-unknown';
+    }
+  }
+
+  loadMode();
+  refreshPaymentsLog();
+</script>
+</body>
+</html>
