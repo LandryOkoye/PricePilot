@@ -7,6 +7,17 @@ const app = express();
 
 app.use(express.json());
 
+function requestLogger(req, res, next) {
+  const start = process.hrtime.bigint();
+  res.on('finish', () => {
+    const durationMs = Number(process.hrtime.bigint() - start) / 1e6;
+    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${durationMs.toFixed(1)}ms`);
+  });
+  next();
+}
+
+app.use(requestLogger);
+
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', paymentMode: config.paymentMode });
 });
