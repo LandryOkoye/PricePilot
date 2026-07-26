@@ -68,11 +68,20 @@ function mockX402(req, res, next) {
   next();
 }
 
+function redactPaymentHeader(value) {
+  if (!value) return value;
+  return `${value.slice(0, 12)}...`;
+}
+
 function paymentsLogHandler(req, res) {
   if (config.paymentMode !== 'mock-x402') {
     return res.status(404).json({ error: 'not found' });
   }
-  res.json({ payments: paymentLog });
+  const redacted = paymentLog.map((entry) => ({
+    ...entry,
+    xPaymentHeader: redactPaymentHeader(entry.xPaymentHeader),
+  }));
+  res.json({ payments: redacted });
 }
 
 module.exports = { mockX402, paymentsLogHandler };

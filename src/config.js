@@ -1,13 +1,30 @@
 require('dotenv').config();
+const { ethers } = require('ethers');
+
+// Normalizes to EIP-55 checksummed form so downstream code always works with
+// one consistent casing regardless of how the address was pasted into .env
+// or a hosting provider's env settings. Falls back to the raw value (with a
+// warning) rather than crashing config load if it's not a valid address —
+// startup validation elsewhere is responsible for rejecting bad values.
+function toChecksumAddress(value) {
+  if (!value) return value;
+  try {
+    return ethers.getAddress(value);
+  } catch (err) {
+    console.warn(`Warning: "${value}" is not a valid EVM address — leaving as-is (checksum skipped): ${err.message}`);
+    return value;
+  }
+}
 
 const config = {
   paymentMode: process.env.PAYMENT_MODE || 'mock-x402',
   x402: {
-    payTo: process.env.X402_PAY_TO || '',
+    payTo: toChecksumAddress(process.env.X402_PAY_TO || ''),
     network: process.env.X402_NETWORK || '',
-    asset: process.env.X402_ASSET || '',
-    price: process.env.X402_PRICE || '',
+    asset: toChecksumAddress(process.env.X402_ASSET || ''),
     amountMinimal: process.env.X402_AMOUNT_MINIMAL || '',
+    priceUsd: process.env.X402_PRICE_USD || '',
+    rpcUrl: process.env.X_LAYER_RPC_URL || '',
     maxTimeoutSeconds: process.env.X402_MAX_TIMEOUT_SECONDS || '',
     extra: {
       name: process.env.X402_ASSET_NAME || '',

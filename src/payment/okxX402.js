@@ -9,6 +9,7 @@
 
 const crypto = require('crypto');
 const config = require('../config');
+const { resolveAmountMinimal } = require('./resolveAmountMinimal');
 
 const BASE_URL = 'https://web3.okx.com';
 const API_PREFIX = '/api/v6/pay/x402';
@@ -50,11 +51,12 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function buildPaymentRequirements() {
+async function buildPaymentRequirements() {
+  const amount = await resolveAmountMinimal();
   return {
     scheme: 'exact',
     network: config.x402.network,
-    amount: config.x402.amountMinimal,
+    amount,
     asset: config.x402.asset,
     payTo: config.x402.payTo,
     maxTimeoutSeconds: config.x402.maxTimeoutSeconds,
@@ -184,7 +186,14 @@ async function validateSupportedSchemeAtStartup() {
 }
 
 async function okxX402(req, res, next) {
-  const paymentRequirements = buildPaymentRequirements();
+  let paymentRequirements;
+  try {
+    paymentRequirements = await buildPaymentRequirements();
+  } catch (err) {
+    console.error('Failed to build payment requirements:', err);
+    return res.status(500).json({ error: 'Payment configuration error' });
+  }
+
   const paymentHeader = req.header('X-PAYMENT');
 
   if (!paymentHeader) {

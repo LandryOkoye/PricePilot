@@ -12,7 +12,6 @@ function validateOkxX402Config() {
     X402_NETWORK: config.x402.network,
     X402_ASSET: config.x402.asset,
     X402_PAY_TO: config.x402.payTo,
-    X402_AMOUNT_MINIMAL: config.x402.amountMinimal,
     X402_MAX_TIMEOUT_SECONDS: config.x402.maxTimeoutSeconds,
     X402_ASSET_NAME: config.x402.extra.name,
     X402_ASSET_VERSION: config.x402.extra.version,
@@ -24,6 +23,14 @@ function validateOkxX402Config() {
   const missing = Object.entries(required)
     .filter(([, value]) => !value)
     .map(([key]) => key);
+
+  // Amount can come from either a direct minimal-unit value, or a USD price
+  // resolved via the asset contract's decimals() at request time.
+  const hasAmountSource = Boolean(config.x402.amountMinimal)
+    || Boolean(config.x402.priceUsd && config.x402.rpcUrl);
+  if (!hasAmountSource) {
+    missing.push('X402_AMOUNT_MINIMAL (or X402_PRICE_USD + X_LAYER_RPC_URL)');
+  }
 
   if (missing.length > 0) {
     console.error(
@@ -62,6 +69,16 @@ app.get('/config/mode', (req, res) => {
 });
 
 app.use('/negotiate', paymentMiddleware, negotiateRouter);
+
+// Global error handler (4-arg signature) — catches anything thrown or passed
+// to next(err) anywhere upstream (e.g. malformed JSON from body-parser).
+// Full detail goes to the server log only; the client never sees a stack
+// trace, file path, or other internal detail.
+app.use((err, req, res, next) => {
+  console.error(`Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+  const status = err.status || err.statusCode || 500;
+  res.status(status).json({ error: 'Invalid request' });
+});
 
 const PORT = process.env.PORT || 3000;
 

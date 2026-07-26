@@ -24,16 +24,27 @@ function formatForResponse(result) {
 }
 
 router.post('/', (req, res) => {
-  const { task_category, floor_price } = req.body;
+  const { task_category, floor_price, target_price } = req.body;
 
   const missing = [];
   if (typeof task_category !== 'string' || task_category.trim() === '') missing.push('task_category');
   if (typeof floor_price !== 'number') missing.push('floor_price');
+  if (typeof target_price !== 'number') missing.push('target_price');
 
   if (missing.length > 0) {
     return res.status(400).json({
       error: `Missing or invalid required field(s): ${missing.join(', ')}`,
     });
+  }
+
+  if (floor_price <= 0) {
+    return res.status(400).json({ error: 'floor_price must be greater than 0' });
+  }
+  if (target_price <= 0) {
+    return res.status(400).json({ error: 'target_price must be greater than 0' });
+  }
+  if (target_price < floor_price) {
+    return res.status(400).json({ error: 'target_price must not be less than floor_price' });
   }
 
   const engineInput = { ...req.body, round: req.body.round ?? 0 };
