@@ -34,16 +34,23 @@ function mockX402(req, res, next) {
   const paymentHeader = req.header('X-PAYMENT');
 
   if (!paymentHeader) {
+    // Same PaymentRequirements shape okxX402.js uses in real mode, so any
+    // buyer-side client (e.g. scripts/test-buyer.js) sees one consistent
+    // challenge shape regardless of which payment mode the seller runs.
     return res.status(402).json({
-      x402Version: 1,
+      x402Version: 2,
       accepts: [
         {
           scheme: 'exact',
           network: config.x402.network,
-          maxAmountRequired: config.x402.amountMinimal || '20000',
+          amount: config.x402.amountMinimal || '20000',
           asset: config.x402.asset,
           payTo: config.x402.payTo,
-          description: 'Dynamic Pricing Negotiator — per-call fee',
+          maxTimeoutSeconds: config.x402.maxTimeoutSeconds || '60',
+          extra: {
+            name: config.x402.extra.name,
+            version: config.x402.extra.version,
+          },
         },
       ],
     });
