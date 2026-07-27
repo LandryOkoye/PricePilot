@@ -22,6 +22,7 @@
 
 const crypto = require('crypto');
 const config = require('./../config');
+const { sendChallenge } = require('./challengeResponse');
 
 // In-memory mock payment log. Cleared on process restart.
 const paymentLog = [];
@@ -37,23 +38,20 @@ function mockX402(req, res, next) {
     // Same PaymentRequirements shape okxX402.js uses in real mode, so any
     // buyer-side client (e.g. scripts/test-buyer.js) sees one consistent
     // challenge shape regardless of which payment mode the seller runs.
-    return res.status(402).json({
-      x402Version: 2,
-      accepts: [
-        {
-          scheme: 'exact',
-          network: config.x402.network,
-          amount: config.x402.amountMinimal || '20000',
-          asset: config.x402.asset,
-          payTo: config.x402.payTo,
-          maxTimeoutSeconds: config.x402.maxTimeoutSeconds || '60',
-          extra: {
-            name: config.x402.extra.name,
-            version: config.x402.extra.version,
-          },
+    return sendChallenge(res, [
+      {
+        scheme: 'exact',
+        network: config.x402.network,
+        amount: config.x402.amountMinimal || '20000',
+        asset: config.x402.asset,
+        payTo: config.x402.payTo,
+        maxTimeoutSeconds: config.x402.maxTimeoutSeconds || '60',
+        extra: {
+          name: config.x402.extra.name,
+          version: config.x402.extra.version,
         },
-      ],
-    });
+      },
+    ]);
   }
 
   // Mock mode: no signature verification, any non-empty header is accepted.

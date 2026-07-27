@@ -18,6 +18,10 @@ function toChecksumAddress(value) {
 
 const config = {
   paymentMode: process.env.PAYMENT_MODE || 'mock-x402',
+  // This server's own public URL (no trailing slash), used to build the
+  // 402 challenge's resource.url. Must be set to the real deployed origin
+  // in any environment other than local dev.
+  publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
   x402: {
     payTo: toChecksumAddress(process.env.X402_PAY_TO || ''),
     network: process.env.X402_NETWORK || '',

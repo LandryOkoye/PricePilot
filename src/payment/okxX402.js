@@ -10,6 +10,7 @@
 const crypto = require('crypto');
 const config = require('../config');
 const { resolveAmountMinimal } = require('./resolveAmountMinimal');
+const { sendChallenge } = require('./challengeResponse');
 
 const BASE_URL = 'https://web3.okx.com';
 const API_PREFIX = '/api/v6/pay/x402';
@@ -74,11 +75,7 @@ async function buildPaymentRequirements() {
 }
 
 function reject402(res, paymentRequirements, reason) {
-  return res.status(402).json({
-    x402Version: 2,
-    accepts: [paymentRequirements],
-    error: reason,
-  });
+  return sendChallenge(res, [paymentRequirements], { error: reason });
 }
 
 async function verifyPayment(paymentPayload, paymentRequirements) {
@@ -203,7 +200,7 @@ async function okxX402(req, res, next) {
   const paymentHeader = req.header('X-PAYMENT');
 
   if (!paymentHeader) {
-    return res.status(402).json({ x402Version: 2, accepts: [paymentRequirements] });
+    return sendChallenge(res, [paymentRequirements]);
   }
 
   let paymentPayload;
