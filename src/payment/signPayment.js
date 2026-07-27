@@ -6,9 +6,15 @@
  * signing endpoint used by public/test-ui.html in okx-x402 mode).
  *
  * Field layout follows the public x402 spec's "exact" scheme convention
- * (https://x402.org) — OKX's facilitator has not been confirmed to expect
- * this exact shape. Treat it as the best available reference, not confirmed
- * documentation.
+ * (https://x402.org), PLUS a top-level `accepted` field carrying the exact
+ * paymentRequirements the buyer signed against — confirmed necessary from a
+ * real facilitator response (`/verify` returned `invalidReason:
+ * "param_mismatch"`, `invalidMessage: "paymentPayload.accepted is null"`
+ * when this field was absent). The `/verify` docs weren't available to
+ * confirm the field's exact position ahead of time, so it's placed as a
+ * sibling of `payload` per the facilitator's own error wording
+ * ("paymentPayload.accepted") — this has not yet been independently
+ * confirmed against written OKX documentation, only against the live error.
  */
 
 const { ethers } = require('ethers');
@@ -95,6 +101,10 @@ async function buildSignedPaymentPayload(wallet, accepted, { rpcUrl, warn } = {}
     scheme: 'exact',
     network,
     payload: { signature, authorization },
+    // Must be byte-identical to the paymentRequirements/accepts[0] the buyer
+    // signed against (i.e. exactly the `accepted` object passed in above) —
+    // the facilitator rejects with param_mismatch otherwise.
+    accepted,
   };
 
   return Buffer.from(JSON.stringify(paymentPayload)).toString('base64');
