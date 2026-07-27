@@ -63,6 +63,16 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
 });
 
+// Public, non-secret info for test/demo tooling (public/test-ui.html's mode
+// badge) — no credentials, just what's already visible in every 402 challenge.
+app.get('/config', (req, res) => {
+  res.json({
+    network: config.x402.network,
+    price: PRICE_USD,
+    payTo: config.x402.payTo,
+  });
+});
+
 const facilitatorClient = new OKXFacilitatorClient({
   apiKey: config.okx.apiKey,
   secretKey: config.okx.secretKey,

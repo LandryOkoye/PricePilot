@@ -499,8 +499,8 @@
             <div class="v" id="pcAsset">—</div>
           </div>
           <div>
-            <div class="k">mode</div>
-            <div class="v" id="pcMode">—</div>
+            <div class="k">status</div>
+            <div class="v" id="pcStatus">—</div>
           </div>
         </div>
       </div>
@@ -526,20 +526,6 @@
         </tbody>
       </table>
 
-      <div class="subsection">
-        <div class="subsection-title">
-          <span>Payments Log</span>
-          <button class="small" onclick="refreshPaymentsLog()">REFRESH</button>
-        </div>
-        <table>
-          <thead>
-            <tr><th>Time</th><th>TxHash</th><th>Amt</th></tr>
-          </thead>
-          <tbody id="paymentsBody">
-            <tr><td colspan="3" class="muted">Not loaded.</td></tr>
-          </tbody>
-        </table>
-      </div>
     </div>
   </aside>
 
@@ -549,10 +535,29 @@
   let history = [];
   let lastRequestBody = null;
   let lastChallenge = null;
-  let paymentMode = 'unknown';
   let lastTxHash = '';
+  let serverConfig = null; // { network, price, payTo } — from GET /config
 
   // ---------- helpers ----------
+
+  // atob() alone decodes base64 to a raw byte-per-char binary string, which
+  // corrupts multi-byte UTF-8 (e.g. the "USD₮0" domain name uses a 3-byte
+  // Tether glyph) — TextDecoder is required to get the real string back.
+  function decodeBase64Utf8(b64) {
+    const binary = atob(b64);
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+  function decodeHeaderJson(res, headerName) {
+    const raw = res.headers.get(headerName);
+    if (!raw) return null;
+    try {
+      return JSON.parse(decodeBase64Utf8(raw));
+    } catch (err) {
+      console.warn('Failed to decode ' + headerName + ' header:', err);
+      return null;
+    }
+  }
 
   function num(id) {
     const v = document.getElementById(id).value;
@@ -669,16 +674,14 @@
     await postNegotiate(body, {});
   }
 
+  // There is no mock mode anymore — every payment is a real signed
+  // authorization via /dev/sign-payment, sent as PAYMENT-SIGNATURE.
   async function attachPaymentAndRetry() {
     const payBtn = document.getElementById('payBtn');
     payBtn.disabled = true;
     payBtn.textContent = 'PROCESSING…';
     try {
-      if (paymentMode === 'okx-x402') {
-        await attachRealPaymentAndRetry();
-      } else {
-        await postNegotiate(lastRequestBody, { xPaymentHeader: 'mock-payment-payload' });
-      }
+      await attachRealPaymentAndRetry();
     } finally {
       payBtn.disabled = false;
       payBtn.textContent = 'ATTACH_PAYMENT_&_RETRY';
@@ -716,39 +719,69 @@
       return;
     }
 
-    await postNegotiate(lastRequestBody, { xPaymentHeader: data.xPaymentHeader });
+    // /dev/sign-payment's response field is still named xPaymentHeader (just
+    // the signed value's variable name) — the header we send it under below
+    // is what actually matters, and that's PAYMENT-SIGNATURE now.
+    await postNegotiate(lastRequestBody, { paymentSignatureHeader: data.xPaymentHeader });
   }
 
-  async function postNegotiate(body, { xPaymentHeader }) {
+  async function postNegotiate(body, { paymentSignatureHeader } = {}) {
     const headers = { 'Content-Type': 'application/json' };
-    if (xPaymentHeader) headers['X-PAYMENT'] = xPaymentHeader;
+    if (paymentSignatureHeader) headers['PAYMENT-SIGNATURE'] = paymentSignatureHeader;
 
     const start = performance.now();
     let res, data;
     try {
       res = await fetch('/negotiate', { method: 'POST', headers, body: JSON.stringify(body) });
-      data = await res.json();
+      data = await res.json().catch(() => ({}));
     } catch (err) {
       appendLogEntry({ method: 'POST', endpoint: '/negotiate', status: 0, body: { error: err.message } });
       showError({ error: 'Network error: ' + err.message });
       return;
     }
     const latencyMs = Math.round(performance.now() - start);
-    appendLogEntry({ method: 'POST', endpoint: '/negotiate', status: res.status, body: data, latencyMs });
 
     if (res.status === 402) {
-      lastChallenge = data.accepts && data.accepts[0];
-      document.getElementById('challengeJson').innerHTML = syntaxHighlight(data);
+      // The 402 body is always {} now — the SDK puts the full challenge
+      // only in the base64-encoded PAYMENT-REQUIRED response header.
+      const challenge = decodeHeaderJson(res, 'payment-required');
+      appendLogEntry({
+        method: 'POST',
+        endpoint: '/negotiate',
+        status: res.status,
+        body: challenge || data,
+        latencyMs,
+        note: challenge ? 'challenge decoded from PAYMENT-REQUIRED header' : 'no PAYMENT-REQUIRED header found',
+      });
+      if (!challenge || !challenge.accepts || !challenge.accepts[0]) {
+        showError({ error: 'No usable PAYMENT-REQUIRED header on 402 response' });
+        return;
+      }
+      lastChallenge = challenge.accepts[0];
+      document.getElementById('challengeJson').innerHTML = syntaxHighlight(challenge);
       showPanel('panel402', true);
       return;
     }
 
     if (res.status >= 400) {
+      appendLogEntry({ method: 'POST', endpoint: '/negotiate', status: res.status, body: data, latencyMs });
       showError(data);
       return;
     }
 
-    handleNegotiateResponse(data, body);
+    // Proof of payment now lives only in the PAYMENT-RESPONSE header (real
+    // settlement result) — the negotiate JSON body no longer carries it,
+    // since the SDK settles after our handler has already responded.
+    const settlement = decodeHeaderJson(res, 'payment-response');
+    appendLogEntry({
+      method: 'POST',
+      endpoint: '/negotiate',
+      status: res.status,
+      body: settlement ? { payment: settlement, negotiation: data } : data,
+      latencyMs,
+    });
+
+    handleNegotiateResponse(data, body, settlement);
   }
 
   function showError(data) {
@@ -756,9 +789,9 @@
     showPanel('errorPanel', true);
   }
 
-  function handleNegotiateResponse(data, requestBody) {
-    if (data.payment) {
-      showPaymentConfirm(data.payment);
+  function handleNegotiateResponse(data, requestBody, settlement) {
+    if (settlement) {
+      showPaymentConfirm(settlement);
     }
 
     history.push({
@@ -773,13 +806,20 @@
     syncRoundGatedField();
   }
 
-  function showPaymentConfirm(payment) {
-    const txHash = payment.txHash || payment.mockTxHash || '—';
+  // `settlement` is the decoded PAYMENT-RESPONSE header — real fields
+  // observed: { status, success, network, payer, transaction, amount }.
+  // It does NOT carry `asset` — that only exists on the original challenge
+  // (lastChallenge), and its own `amount` can come back null even on a
+  // real success, so fall back to what the challenge declared.
+  function showPaymentConfirm(settlement) {
+    const txHash = settlement.transaction || '—';
     lastTxHash = txHash;
+    const amount = settlement.amount ?? (lastChallenge && lastChallenge.amount) ?? '—';
+    const asset = (lastChallenge && lastChallenge.asset) || '—';
     document.getElementById('pcTxHash').textContent = truncateHash(txHash);
-    document.getElementById('pcAmount').textContent = payment.amount !== undefined ? payment.amount : '—';
-    document.getElementById('pcAsset').textContent = payment.asset || '—';
-    document.getElementById('pcMode').textContent = paymentMode.toUpperCase();
+    document.getElementById('pcAmount').textContent = amount;
+    document.getElementById('pcAsset').textContent = asset;
+    document.getElementById('pcStatus').textContent = (settlement.status || (settlement.success ? 'success' : 'unknown')).toUpperCase();
     showPanel('paymentConfirm', true);
   }
 
@@ -827,48 +867,22 @@
     clearLog();
   }
 
-  // ---------- payments log ----------
+  // ---------- config + health ----------
 
-  async function refreshPaymentsLog() {
-    const body = document.getElementById('paymentsBody');
-    try {
-      const res = await fetch('/payments/log');
-      if (res.status === 404) {
-        body.innerHTML = paymentMode === 'okx-x402'
-          ? '<tr><td colspan="3" class="muted">n/a in okx-x402 mode — verify via tx_hash above.</td></tr>'
-          : '<tr><td colspan="3" class="muted">Not available.</td></tr>';
-        return;
-      }
-      const data = await res.json();
-      const payments = data.payments || [];
-      if (payments.length === 0) {
-        body.innerHTML = '<tr><td colspan="3" class="muted">No payments logged yet.</td></tr>';
-        return;
-      }
-      body.innerHTML = payments.map((p) => `
-        <tr>
-          <td>${p.timestamp.slice(11, 19)}</td>
-          <td class="mono-trunc">${truncateHash(p.mockTxHash)}</td>
-          <td>${p.amount !== undefined ? p.amount : '—'}</td>
-        </tr>
-      `).join('');
-    } catch (err) {
-      body.innerHTML = '<tr><td colspan="3" class="muted">Failed to load: ' + err.message + '</td></tr>';
-    }
-  }
-
-  // ---------- mode + health ----------
-
-  async function loadMode() {
+  // PAYMENT_MODE no longer exists — there's only one real payment path now.
+  // The badge instead shows the actual configured network + price, pulled
+  // from a small public GET /config endpoint (no secrets).
+  async function loadConfig() {
     const badge = document.getElementById('modeBadge');
     try {
-      const res = await fetch('/config/mode');
+      const res = await fetch('/config');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      paymentMode = data.paymentMode || 'unknown';
-      badge.textContent = 'MODE: ' + paymentMode.toUpperCase();
-      badge.className = 'badge ' + (paymentMode === 'mock-x402' ? 'badge-mock' : paymentMode === 'okx-x402' ? 'badge-live' : 'badge-unknown');
+      serverConfig = data;
+      badge.textContent = data.network + ' · ' + data.price;
+      badge.className = 'badge badge-live';
     } catch (err) {
-      badge.textContent = 'MODE: UNKNOWN';
+      badge.textContent = 'CONFIG: UNKNOWN';
       badge.className = 'badge badge-unknown';
     }
   }
@@ -893,9 +907,8 @@
 
   document.getElementById('endpointUrl').textContent = window.location.origin;
 
-  loadMode();
+  loadConfig();
   checkHealth();
-  refreshPaymentsLog();
   setInterval(checkHealth, 5000);
 </script>
 </body>
