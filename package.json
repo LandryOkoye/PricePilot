@@ -8,6 +8,9 @@
     "test": "jest"
   },
   "dependencies": {
+    "@okxweb3/x402-core": "^0.1.0",
+    "@okxweb3/x402-evm": "^0.2.1",
+    "@okxweb3/x402-express": "^0.1.1",
     "dotenv": "^16.4.5",
     "ethers": "^6.13.4",
     "express": "^4.19.2"

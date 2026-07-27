@@ -17,19 +17,22 @@ function toChecksumAddress(value) {
 }
 
 const config = {
-  paymentMode: process.env.PAYMENT_MODE || 'mock-x402',
   // This server's own public URL (no trailing slash), used to build the
-  // 402 challenge's resource.url. Must be set to the real deployed origin
+  // 402 challenge's resource field. Must be set to the real deployed origin
   // in any environment other than local dev.
   publicBaseUrl: (process.env.PUBLIC_BASE_URL || '').replace(/\/$/, ''),
   x402: {
     payTo: toChecksumAddress(process.env.X402_PAY_TO || ''),
     network: process.env.X402_NETWORK || '',
-    asset: toChecksumAddress(process.env.X402_ASSET || ''),
-    amountMinimal: process.env.X402_AMOUNT_MINIMAL || '',
-    priceUsd: process.env.X402_PRICE_USD || '',
-    rpcUrl: process.env.X_LAYER_RPC_URL || '',
     maxTimeoutSeconds: process.env.X402_MAX_TIMEOUT_SECONDS || '',
+    // The rest of this block (asset/rpcUrl/extra) is no longer used by the
+    // resource-server side — the OKX x402 SDK resolves the asset and EIP-712
+    // domain itself from `network` (see @okxweb3/x402-evm's DEFAULT_STABLECOINS).
+    // Still read here because scripts/test-buyer.js and src/routes/devPay.js
+    // (buyer-side test tooling, unrelated to this migration) construct their
+    // own signature independently and need these to build a matching domain.
+    asset: toChecksumAddress(process.env.X402_ASSET || ''),
+    rpcUrl: process.env.X_LAYER_RPC_URL || '',
     extra: {
       name: process.env.X402_ASSET_NAME || '',
       version: process.env.X402_ASSET_VERSION || '',
