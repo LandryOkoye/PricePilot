@@ -104,13 +104,23 @@ async function main() {
   console.log(`HTTP ${paidResult.status}`);
 
   const settlement = decodeHeader(paidResult.response, 'payment-response');
-  if (settlement) {
-    console.log('Decoded PAYMENT-RESPONSE header (real settlement result):');
-    console.log(JSON.stringify(settlement, null, 2));
-  }
 
-  console.log('Negotiation JSON body:');
-  console.log(JSON.stringify(paidResult.body, null, 2));
+  // The SDK settles AFTER our /negotiate handler has already generated its
+  // JSON response, so payment confirmation can never appear inside that
+  // response body — it only ever exists in the PAYMENT-RESPONSE header.
+  // This block combines the two for display purposes only (e.g. a demo
+  // recording); it is not what the server itself returns.
+  if (paidResult.status === 200 && settlement) {
+    console.log('--- Combined result (payment + negotiation, for display only) ---');
+    console.log(JSON.stringify({ payment: settlement, negotiation: paidResult.body }, null, 2));
+  } else {
+    if (settlement) {
+      console.log('Decoded PAYMENT-RESPONSE header (real settlement result):');
+      console.log(JSON.stringify(settlement, null, 2));
+    }
+    console.log('Negotiation JSON body:');
+    console.log(JSON.stringify(paidResult.body, null, 2));
+  }
 
   console.log(`\n--- Result ---`);
   if (paidResult.status === 200) {
