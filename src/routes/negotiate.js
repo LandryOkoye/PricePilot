@@ -23,8 +23,30 @@ function formatForResponse(result) {
   };
 }
 
+// Some callers (e.g. generic CLI --param passthroughs) send numeric business
+// fields as strings, since that's the only type a CLI arg naturally has.
+// Coerce well-formed numeric strings to real numbers at this HTTP boundary,
+// rather than reject them — leaves anything else (including undefined)
+// untouched so the validation below still catches genuinely missing/invalid input.
+function coerceNumeric(value) {
+  if (typeof value === 'number') return value;
+  if (typeof value === 'string' && value.trim() !== '' && !Number.isNaN(Number(value))) {
+    return Number(value);
+  }
+  return value;
+}
+
 router.post('/', (req, res) => {
-  const { task_category, floor_price, target_price } = req.body;
+  const body = {
+    ...req.body,
+    floor_price: coerceNumeric(req.body.floor_price),
+    target_price: coerceNumeric(req.body.target_price),
+    market_reference_price: coerceNumeric(req.body.market_reference_price),
+    requester_last_offer: coerceNumeric(req.body.requester_last_offer),
+    round: coerceNumeric(req.body.round),
+  };
+
+  const { task_category, floor_price, target_price } = body;
 
   const missing = [];
   if (typeof task_category !== 'string' || task_category.trim() === '') missing.push('task_category');
@@ -47,7 +69,7 @@ router.post('/', (req, res) => {
     return res.status(400).json({ error: 'target_price must not be less than floor_price' });
   }
 
-  const engineInput = { ...req.body, round: req.body.round ?? 0 };
+  const engineInput = { ...body, round: body.round ?? 0 };
 
   let result;
   try {
