@@ -6,11 +6,10 @@
  * okx-x402 payment from the browser without ever holding a private key in
  * client-side JS.
  *
- * Only meaningful in PAYMENT_MODE=okx-x402 (404s otherwise) and only active
- * when TEST_BUYER_PRIVATE_KEY is configured. There is no auth on this route
- * beyond that — anyone who can reach the deployed server can trigger a real
- * signed payment from this wallet, so keep its balance small and treat the
- * env var as demo-only, not a production credential.
+ * Only active when TEST_BUYER_PRIVATE_KEY is configured. There is no auth
+ * on this route beyond that — anyone who can reach the deployed server can
+ * trigger a real signed payment from this wallet, so keep its balance small
+ * and treat the env var as demo-only, not a production credential.
  */
 
 const express = require('express');
@@ -32,10 +31,6 @@ function isValidPaymentRequirements(pr) {
 }
 
 router.post('/sign-payment', async (req, res) => {
-  if (config.paymentMode !== 'okx-x402') {
-    return res.status(404).json({ error: 'not found' });
-  }
-
   if (!config.devBuyer.privateKey) {
     return res.status(400).json({
       error: 'TEST_BUYER_PRIVATE_KEY is not configured on this server — cannot sign a demo payment',

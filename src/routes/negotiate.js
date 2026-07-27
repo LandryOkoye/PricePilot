@@ -58,7 +58,6 @@ router.post('/', (req, res) => {
 
   res.json({
     ...formatForResponse(result),
-    payment: req.payment,
     served_at: new Date().toISOString(),
   });
 });
