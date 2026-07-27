@@ -7,20 +7,23 @@
  *
  * Requires a real wallet funded with a small amount of the configured
  * stablecoin on X Layer (chain 196) to produce a signature the OKX x402
- * facilitator will actually accept in okx-x402 mode. In mock-x402 mode
- * the server accepts any non-empty X-PAYMENT header, so this script's
- * signature is never actually checked — running it against mock mode only
- * proves the script's own plumbing (fetch challenge → build payload →
- * sign → retry) works end to end, not that the signature itself is valid.
+ * facilitator will accept.
  *
- * The exact paymentPayload JSON shape below (x402Version/scheme/network/
- * payload.signature/payload.authorization) follows the public x402 spec's
- * "exact" scheme convention (https://x402.org) — OKX's facilitator has not
- * been confirmed to expect this exact field layout. Treat it as the best
- * available reference, not confirmed documentation, until validated
- * against a real facilitator response.
+ * Header names below are confirmed against the real, official
+ * @okxweb3/x402-express SDK's compiled source, not assumed:
+ *   - The 402 challenge arrives in the PAYMENT-REQUIRED response header
+ *     (base64-encoded JSON), not the response body — the SDK's default
+ *     body is just {}.
+ *   - The signed payment must be sent back under PAYMENT-SIGNATURE (not
+ *     X-PAYMENT, which earlier custom protocol code in this project used
+ *     before the SDK migration).
+ *   - On success, real settlement details (including the on-chain
+ *     transaction hash) arrive in the PAYMENT-RESPONSE response header
+ *     (base64-encoded JSON) — never in this app's own JSON body, since
+ *     the SDK doesn't expose anything via `req` to our route handler.
  *
  * Usage: node scripts/test-buyer.js
+ *        TEST_BUYER_SERVER_URL=https://your-deployed-url node scripts/test-buyer.js
  */
 
 require('dotenv').config();
@@ -46,9 +49,15 @@ function requireEnv() {
   }
 }
 
-async function postNegotiate(xPaymentHeader) {
+function decodeHeader(response, headerName) {
+  const value = response.headers.get(headerName);
+  if (!value) return null;
+  return JSON.parse(Buffer.from(value, 'base64').toString('utf8'));
+}
+
+async function postNegotiate(paymentSignatureHeader) {
   const headers = { 'Content-Type': 'application/json' };
-  if (xPaymentHeader) headers['X-PAYMENT'] = xPaymentHeader;
+  if (paymentSignatureHeader) headers['PAYMENT-SIGNATURE'] = paymentSignatureHeader;
 
   const response = await fetch(`${SERVER_URL}/negotiate`, {
     method: 'POST',
@@ -56,43 +65,63 @@ async function postNegotiate(xPaymentHeader) {
     body: JSON.stringify(NEGOTIATE_BODY),
   });
   const body = await response.json().catch(() => ({}));
-  return { status: response.status, body };
+  return { response, status: response.status, body };
 }
 
 async function main() {
   requireEnv();
   const wallet = new ethers.Wallet(PRIVATE_KEY);
   console.log(`Test buyer wallet: ${wallet.address}`);
+  console.log(`Target server: ${SERVER_URL}`);
 
   console.log(`\n--- Step 1: POST /negotiate with no payment (expect 402) ---`);
-  const challengeResponse = await postNegotiate(null);
-  console.log(`HTTP ${challengeResponse.status}`);
-  console.log(JSON.stringify(challengeResponse.body, null, 2));
+  const challengeResult = await postNegotiate(null);
+  console.log(`HTTP ${challengeResult.status}`);
 
-  if (challengeResponse.status !== 402) {
-    throw new Error(`Expected 402, got ${challengeResponse.status} — is the server running in a payment mode?`);
+  if (challengeResult.status !== 402) {
+    throw new Error(`Expected 402, got ${challengeResult.status}`);
   }
 
-  const accepted = challengeResponse.body.accepts && challengeResponse.body.accepts[0];
+  const challenge = decodeHeader(challengeResult.response, 'payment-required');
+  if (!challenge) {
+    throw new Error('402 response had no PAYMENT-REQUIRED header — cannot build a payment');
+  }
+  console.log('Decoded PAYMENT-REQUIRED header:');
+  console.log(JSON.stringify(challenge, null, 2));
+
+  const accepted = challenge.accepts && challenge.accepts[0];
   if (!accepted) {
-    throw new Error('402 response had no accepts[0] — cannot build a payment');
+    throw new Error('PAYMENT-REQUIRED header had no accepts[0] — cannot build a payment');
   }
 
   console.log(`\n--- Step 2: build + sign the EIP-3009 authorization ---`);
-  const xPaymentHeader = await buildSignedPaymentPayload(wallet, accepted, { rpcUrl: RPC_URL });
-  console.log(`X-PAYMENT header (base64, ${xPaymentHeader.length} chars): ${xPaymentHeader.slice(0, 60)}...`);
+  const paymentSignatureHeader = await buildSignedPaymentPayload(wallet, accepted, { rpcUrl: RPC_URL });
+  console.log(`PAYMENT-SIGNATURE header (base64, ${paymentSignatureHeader.length} chars):`);
+  console.log(paymentSignatureHeader);
 
-  console.log(`\n--- Step 3: retry POST /negotiate with X-PAYMENT ---`);
-  const paidResponse = await postNegotiate(xPaymentHeader);
-  console.log(`HTTP ${paidResponse.status}`);
-  console.log(JSON.stringify(paidResponse.body, null, 2));
+  console.log(`\n--- Step 3: retry POST /negotiate with PAYMENT-SIGNATURE ---`);
+  const paidResult = await postNegotiate(paymentSignatureHeader);
+  console.log(`HTTP ${paidResult.status}`);
+
+  const settlement = decodeHeader(paidResult.response, 'payment-response');
+  if (settlement) {
+    console.log('Decoded PAYMENT-RESPONSE header (real settlement result):');
+    console.log(JSON.stringify(settlement, null, 2));
+  }
+
+  console.log('Negotiation JSON body:');
+  console.log(JSON.stringify(paidResult.body, null, 2));
 
   console.log(`\n--- Result ---`);
-  if (paidResponse.status === 200) {
-    console.log('✅ Payment accepted, negotiate response returned.');
+  if (paidResult.status === 200) {
+    console.log('✅ Payment settled, negotiate response returned.');
+    if (settlement && settlement.transaction) {
+      console.log(`   txHash: ${settlement.transaction}`);
+    }
   } else {
-    console.log(`❌ Payment rejected (HTTP ${paidResponse.status}).`);
-    console.log(`   error: ${paidResponse.body.error || '(no error field in response)'}`);
+    console.log(`❌ Payment rejected (HTTP ${paidResult.status}).`);
+    const decodedFailure = decodeHeader(paidResult.response, 'payment-required');
+    console.log(`   error: ${(decodedFailure && decodedFailure.error) || '(no error field found)'}`);
   }
 }
 
