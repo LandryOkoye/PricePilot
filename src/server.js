@@ -1,6 +1,7 @@
 const express = require('express');
 const config = require('./config');
 const negotiateRouter = require('./routes/negotiate');
+const devPayRouter = require('./routes/devPay');
 const { paymentsLogHandler } = require('./payment/mockX402');
 const { paymentMiddleware } = require('./payment');
 const { validateSupportedSchemeAtStartup } = require('./payment/okxX402');
@@ -47,6 +48,19 @@ const app = express();
 app.use(express.json());
 app.use(express.static('public'));
 
+// Public, unauthenticated read/negotiate endpoints — safe to allow any
+// origin. Needed so the standalone demo page (public/pricepilot-demo.html)
+// can call this API when opened from a different origin than this server
+// (e.g. a local file or a different dev port) instead of only working when
+// served same-origin.
+app.use((req, res, next) => {
+  res.header('Access-Control-Allow-Origin', '*');
+  res.header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.header('Access-Control-Allow-Headers', 'Content-Type, X-PAYMENT');
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
 function requestLogger(req, res, next) {
   const start = process.hrtime.bigint();
   res.on('finish', () => {
@@ -69,6 +83,7 @@ app.get('/config/mode', (req, res) => {
 });
 
 app.use('/negotiate', paymentMiddleware, negotiateRouter);
+app.use('/dev', devPayRouter);
 
 // Global error handler (4-arg signature) — catches anything thrown or passed
 // to next(err) anywhere upstream (e.g. malformed JSON from body-parser).

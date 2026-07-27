@@ -51,6 +51,12 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// The facilitator returns `code` as a JSON number (0), not the string "0" —
+// normalize so success checks work regardless of which type shows up.
+function isEnvelopeSuccess(envelope) {
+  return Number(envelope.code) === 0;
+}
+
 async function buildPaymentRequirements() {
   const amount = await resolveAmountMinimal();
   return {
@@ -82,7 +88,7 @@ async function verifyPayment(paymentPayload, paymentRequirements) {
     paymentRequirements,
   });
 
-  if (envelope.code !== '0') {
+  if (!isEnvelopeSuccess(envelope)) {
     return { ok: false, reason: envelope.msg || `verify failed (HTTP ${httpStatus})` };
   }
 
@@ -102,7 +108,7 @@ async function settlePayment(paymentPayload, paymentRequirements) {
     syncSettle: true,
   });
 
-  if (envelope.code !== '0') {
+  if (!isEnvelopeSuccess(envelope)) {
     return { ok: false, reason: envelope.msg || `settle failed (HTTP ${httpStatus})` };
   }
 
@@ -118,7 +124,7 @@ async function pollSettleStatus(txHash) {
   for (let attempt = 0; attempt < SETTLE_STATUS_POLL_ATTEMPTS; attempt += 1) {
     await sleep(SETTLE_STATUS_POLL_DELAY_MS);
     const { envelope } = await callFacilitator('GET', requestPath, null);
-    if (envelope.code !== '0') continue;
+    if (!isEnvelopeSuccess(envelope)) continue;
 
     const data = envelope.data || {};
     if (data.status === 'success' || data.status === 'failed') {
@@ -136,7 +142,7 @@ async function fetchSupportedKinds() {
   if (supportedKindsCache) return supportedKindsCache;
 
   const { httpStatus, envelope } = await callFacilitator('GET', `${API_PREFIX}/supported`, null);
-  if (envelope.code !== '0') {
+  if (!isEnvelopeSuccess(envelope)) {
     throw new Error(envelope.msg || `/supported call failed (HTTP ${httpStatus})`);
   }
 

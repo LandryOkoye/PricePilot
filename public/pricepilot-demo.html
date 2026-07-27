@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PricePilot — Live Pricing-Negotiation ASP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0c0b09;
+    --bg-raise: #131210;
+    --panel: #16140f;
+    --panel-alt: #1c1a13;
+    --border: #322c20;
+    --border-strong: #4a4128;
+    --text: #efe8d9;
+    --text-dim: #9b9382;
+    --text-faint: #625b4a;
+    --accent: #e8a13c;
+    --accent-soft: #e8a13c1a;
+    --accent-strong: #f5b558;
+    --good: #6fae74;
+    --good-soft: #6fae7420;
+    --bad: #cf6152;
+    --bad-soft: #cf615220;
+    --radius: 3px;
+    --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "IBM Plex Sans", -apple-system, sans-serif;
+    --display: "IBM Plex Sans Condensed", "IBM Plex Sans", sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: dark; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 48px 48px;
+    background-position: -1px -1px;
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(ellipse 80% 60% at 50% 0%, rgba(12,11,9,0) 0%, var(--bg) 78%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  a:focus-visible, button:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  .mono { font-family: var(--mono); }
+  .tabular { font-variant-numeric: tabular-nums; }
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+  }
+
+  /* ---- top bar ---- */
+  .topbar {
+    border-bottom: 1px solid var(--border);
+    background: rgba(12, 11, 9, 0.7);
+    backdrop-filter: blur(6px);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .topbar .wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 52px;
+  }
+  .topbar-brand {
+    font-family: var(--mono);
+    font-weight: 600;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .topbar-brand .dash { color: var(--text-faint); }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    letter-spacing: 0.04em;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+    background: var(--text-faint);
+    flex: none;
+  }
+  .dot.live { background: var(--good); box-shadow: 0 0 0 0 var(--good-soft); animation: pulse 2.2s ease-out infinite; }
+  .dot.bad { background: var(--bad); }
+  .dot.pending { background: var(--accent); animation: blink 1s steps(2, start) infinite; }
+  @keyframes pulse {
+    0%   { box-shadow: 0 0 0 0 rgba(111, 174, 116, 0.55); }
+    70%  { box-shadow: 0 0 0 7px rgba(111, 174, 116, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(111, 174, 116, 0); }
+  }
+  @keyframes blink { 50% { opacity: 0.25; } }
+
+  .conn-label { display: inline-flex; align-items: center; gap: 7px; }
+
+  /* ---- hero ---- */
+  .hero { padding: 96px 0 72px; }
+  .hero .eyebrow { margin-bottom: 18px; }
+  h1.title {
+    font-family: var(--display);
+    font-weight: 700;
+    font-size: clamp(44px, 6.4vw, 76px);
+    line-height: 0.98;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    margin: 0 0 22px;
+    text-wrap: balance;
+    color: var(--text);
+  }
+  h1.title .pilot { color: var(--accent); }
+  p.tagline {
+    font-size: 18px;
+    line-height: 1.65;
+    color: var(--text-dim);
+    max-width: 640px;
+    margin: 0 0 34px;
+    text-wrap: pretty;
+  }
+  p.tagline strong { color: var(--text); font-weight: 600; }
+
+  .hero-foot {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    flex-wrap: wrap;
+  }
+  .status-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+    padding: 8px 14px;
+    border-radius: var(--radius);
+    background: var(--panel);
+  }
+  .status-chip b { color: var(--text); font-weight: 600; }
+
+  .btn-ghost-link {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border: 1px solid var(--border-strong);
+    padding: 8px 14px;
+    border-radius: var(--radius);
+    transition: border-color 120ms ease, color 120ms ease;
+  }
+  .btn-ghost-link:hover { border-color: var(--accent); color: var(--accent); text-decoration: none; }
+
+  /* ---- section shell ---- */
+  section { padding: 64px 0; }
+  section.bordered-top { border-top: 1px solid var(--border); }
+  .section-head { margin-bottom: 30px; }
+  .section-head .eyebrow { margin-bottom: 10px; }
+  .section-head h2 {
+    font-family: var(--display);
+    font-size: 28px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.005em;
+    margin: 0;
+    color: var(--text);
+  }
+
+  /* ---- terminal panel ---- */
+  .terminal {
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius);
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .terminal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel-alt);
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+  .terminal-head-left { display: flex; align-items: center; gap: 12px; color: var(--text-dim); }
+  .terminal-head-left .path { color: var(--text); }
+  .mode-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border-strong);
+    color: var(--text-dim);
+  }
+  .mode-badge.mock { color: var(--accent); border-color: var(--accent); }
+
+  .log {
+    height: 460px;
+    overflow-y: auto;
+    padding: 18px 20px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.62;
+  }
+  .log::-webkit-scrollbar { width: 9px; }
+  .log::-webkit-scrollbar-track { background: transparent; }
+  .log::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 5px; }
+
+  .log-line {
+    white-space: pre-wrap;
+    word-break: break-word;
+    opacity: 0;
+    transform: translateY(3px);
+    animation: lineIn 220ms ease forwards;
+  }
+  @keyframes lineIn { to { opacity: 1; transform: translateY(0); } }
+  @media (prefers-reduced-motion: reduce) {
+    .log-line { animation: none; opacity: 1; transform: none; }
+    .dot.live, .dot.pending { animation: none; }
+  }
+
+  .ts { color: var(--text-faint); }
+  .arrow-out { color: var(--text-dim); }
+  .arrow-in { color: var(--text-dim); }
+  .code-200 { color: var(--good); font-weight: 600; }
+  .code-402 { color: var(--accent); font-weight: 600; }
+  .code-err { color: var(--bad); font-weight: 600; }
+  .log-note { color: var(--text-faint); font-style: normal; }
+  .log-json { color: var(--text-dim); margin: 2px 0 10px 0; padding-left: 2px; }
+  .jk { color: var(--accent-strong); }
+  .jstr { color: #b9c98a; }
+  .jnum { color: #7fb3d9; }
+  .jbool { color: #cf9dcf; }
+  .cursor {
+    display: inline-block;
+    width: 7px; height: 13px;
+    background: var(--accent);
+    margin-left: 2px;
+    vertical-align: -2px;
+    animation: blink 1s steps(2, start) infinite;
+  }
+
+  .terminal-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    padding: 16px 18px;
+    border-top: 1px solid var(--border);
+    background: var(--panel-alt);
+  }
+  .btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  button {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: var(--radius);
+    padding: 10px 16px;
+    transition: border-color 120ms ease, color 120ms ease, background 120ms ease;
+  }
+  button:disabled { cursor: not-allowed; opacity: 0.45; }
+  .btn-primary {
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    color: #17130a;
+    font-weight: 600;
+  }
+  .btn-primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); }
+  .btn-ghost {
+    background: transparent;
+    border: 1px solid var(--border-strong);
+    color: var(--text-dim);
+  }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+  .btn-ghost.active { border-color: var(--accent); color: var(--accent); }
+
+  .readout {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border);
+  }
+  .readout .cell {
+    padding: 16px 18px;
+    border-right: 1px solid var(--border);
+  }
+  .readout .cell:last-child { border-right: none; }
+  .readout .k {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--text-faint);
+    margin-bottom: 6px;
+  }
+  .readout .v {
+    font-family: var(--mono);
+    font-size: 19px;
+    font-weight: 600;
+    color: var(--text);
+  }
+  .readout .v.status-counter { color: var(--accent); }
+  .readout .v.status-accept { color: var(--good); }
+  .readout .v.status-walk_away { color: var(--bad); }
+
+  .cors-banner {
+    display: none;
+    border: 1px solid var(--bad);
+    background: var(--bad-soft);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    margin-bottom: 16px;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--text);
+  }
+  .cors-banner.show { display: block; }
+  .cors-banner b { color: var(--bad); }
+
+  /* ---- how it works ---- */
+  .flow { border-top: 1px solid var(--border); }
+  .flow-step {
+    display: grid;
+    grid-template-columns: 64px 1fr;
+    border-bottom: 1px solid var(--border);
+  }
+  .flow-step .num {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-faint);
+    padding: 22px 0;
+    position: relative;
+  }
+  .flow-step .num::after {
+    content: "";
+    position: absolute;
+    top: 0; bottom: 0;
+    left: 28px;
+    width: 1px;
+    background: var(--border-strong);
+  }
+  .flow-step:last-child .num::after { display: none; }
+  .flow-step .body { padding: 22px 0 22px 4px; }
+  .flow-step h3 {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    margin: 0 0 6px;
+    color: var(--text);
+  }
+  .flow-step p {
+    margin: 0;
+    color: var(--text-dim);
+    font-size: 14.5px;
+    line-height: 1.6;
+    max-width: 620px;
+  }
+  .flow-step .tag {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--accent);
+    letter-spacing: 0.06em;
+    margin-left: 10px;
+  }
+
+  /* ---- mechanics strip ---- */
+  .mechanics {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--panel);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.05em;
+    color: var(--text-dim);
+    padding: 14px 20px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 0;
+  }
+  .mechanics span { text-transform: uppercase; }
+  .mechanics .sep { color: var(--text-faint); margin: 0 16px; }
+  .mechanics .hl { color: var(--accent); }
+
+  /* ---- footer ---- */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 32px 0 56px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    color: var(--text-faint);
+    letter-spacing: 0.03em;
+  }
+  footer .links { display: flex; gap: 22px; }
+  footer a { color: var(--text-dim); }
+  footer a:hover { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="topbar-brand">PRICEPILOT <span class="dash">/</span> <span style="color:var(--text-faint); font-weight:400;">negotiation-asp</span></div>
+    <div class="topbar-right">
+      <span class="conn-label"><span class="dot" id="healthDot"></span><span id="healthLabel">CONNECTING…</span></span>
+      <span id="clock" class="tabular">--:--:--</span>
+      <span>OKX.AI GENESIS HACKATHON</span>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <section class="hero">
+    <div class="eyebrow">PRICING-NEGOTIATION ASP · OKX.AI A2MCP</div>
+    <h1 class="title">Price<span class="pilot">Pilot</span></h1>
+    <p class="tagline">
+      Negotiates task pricing on your behalf — <strong>counters offers in real time</strong>,
+      protects your floor price, and <strong>settles instantly via x402</strong>.
+    </p>
+    <div class="hero-foot">
+      <span class="status-chip"><span class="dot live"></span>STATUS: <b>LIVE</b></span>
+      <a class="btn-ghost-link" href="#terminal">VIEW LIVE NEGOTIATION ↓</a>
+    </div>
+  </section>
+
+  <section class="bordered-top" id="terminal">
+    <div class="section-head">
+      <div class="eyebrow">01 · LIVE DEMO</div>
+      <h2>Negotiation Terminal</h2>
+    </div>
+
+    <div class="cors-banner" id="corsBanner">
+      <b>✕ NETWORK ERROR —</b> the request to the live API did not complete. This almost always means
+      the server at <span class="mono">pricepilot-0kps.onrender.com</span> did not send
+      <span class="mono">Access-Control-Allow-Origin</span> for this page's origin (a CORS block), or the
+      Render instance is asleep and cold-starting (free tier — retry in ~30s). Open the browser console for
+      the exact error. No fallback data is shown below — this panel only ever displays real responses.
+    </div>
+
+    <div class="terminal">
+      <div class="terminal-head">
+        <div class="terminal-head-left">
+          <span class="dot" id="termDot"></span>
+          <span class="path">POST pricepilot-0kps.onrender.com/negotiate</span>
+        </div>
+        <span class="mode-badge" id="modeBadge">MODE: —</span>
+      </div>
+
+      <div class="log" id="log">
+        <div class="log-line log-note">// idle — press RUN NEGOTIATION or step a single round<span class="cursor"></span></div>
+      </div>
+
+      <div class="terminal-controls">
+        <div class="btn-row">
+          <button class="btn-primary" id="runAll">RUN NEGOTIATION</button>
+          <button class="btn-ghost" id="round0" data-round="0">ROUND 0</button>
+          <button class="btn-ghost" id="round1" data-round="1">ROUND 1</button>
+          <button class="btn-ghost" id="round2" data-round="2">ROUND 2</button>
+        </div>
+        <button class="btn-ghost" id="clearLog">CLEAR</button>
+      </div>
+
+      <div class="readout">
+        <div class="cell">
+          <div class="k">Round</div>
+          <div class="v tabular" id="rRound">—</div>
+        </div>
+        <div class="cell">
+          <div class="k">Status</div>
+          <div class="v" id="rStatus">—</div>
+        </div>
+        <div class="cell">
+          <div class="k">Recommended Price</div>
+          <div class="v tabular" id="rPrice">—</div>
+        </div>
+        <div class="cell">
+          <div class="k">Floor / Target</div>
+          <div class="v tabular" id="rFloor">50.00 / 100.00</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bordered-top">
+    <div class="section-head">
+      <div class="eyebrow">02 · MECHANISM</div>
+      <h2>How It Works</h2>
+    </div>
+    <div class="flow">
+      <div class="flow-step">
+        <div class="num">01</div>
+        <div class="body">
+          <h3>A worker ASP hires PricePilot <span class="tag">// A2MCP</span></h3>
+          <p>Any agentic service on OKX.AI can delegate its pricing to PricePilot instead of quoting a fixed rate — PricePilot handles the back-and-forth on its behalf.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="num">02</div>
+        <div class="body">
+          <h3>PricePilot counters on urgency and market signal <span class="tag">// negotiationEngine</span></h3>
+          <p>Each round's counter-offer weighs the requester's deadline pressure against a market reference price — tighter deadlines get smaller concessions.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="num">03</div>
+        <div class="body">
+          <h3>The floor price is never crossed <span class="tag">// hard guarantee</span></h3>
+          <p>No matter how many rounds run or how aggressive the counter-offer, the recommended price never drops below the configured floor.</p>
+        </div>
+      </div>
+      <div class="flow-step">
+        <div class="num">04</div>
+        <div class="body">
+          <h3>The deal settles instantly via x402 <span class="tag">// X Layer</span></h3>
+          <p>Once accepted, payment clears on-chain through the x402 protocol — no invoicing, no manual reconciliation.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bordered-top">
+    <div class="mechanics">
+      <span class="hl">x402 protocol</span><span class="sep">·</span>
+      <span>X Layer settlement <span style="color:var(--text-faint)">(eip155:196)</span></span><span class="sep">·</span>
+      <span>OKX.AI A2MCP</span><span class="sep">·</span>
+      <span>stateless negotiation engine</span><span class="sep">·</span>
+      <span>hard floor guarantee</span>
+    </div>
+  </section>
+
+  <footer>
+    <div>Built for the OKX.AI Genesis Hackathon — dynamic-pricing-negotiator</div>
+    <div class="links">
+      <a href="https://github.com/LandryOkoye/PricePilot" target="_blank" rel="noopener">GitHub ↗</a>
+      <a href="https://pricepilot-0kps.onrender.com/health" target="_blank" rel="noopener">Live API ↗</a>
+    </div>
+  </footer>
+
+</div>
+
+<script>
+(function () {
+  const BASE_URL = 'https://pricepilot-0kps.onrender.com';
+
+  const NEGOTIATION_PARAMS = {
+    task_category: 'data-labeling',
+    floor_price: 50,
+    target_price: 100,
+    requester_context: { requester_id: 'req-42', deadline_hours: 24 },
+    market_reference_price: 90,
+  };
+
+  const ROUND_BODIES = {
+    0: { ...NEGOTIATION_PARAMS, round: 0 },
+    1: { ...NEGOTIATION_PARAMS, round: 1, requester_last_offer: 90 },
+    2: { ...NEGOTIATION_PARAMS, round: 2, requester_last_offer: 99 },
+  };
+
+  const logEl = document.getElementById('log');
+  const corsBanner = document.getElementById('corsBanner');
+  const healthDot = document.getElementById('healthDot');
+  const healthLabel = document.getElementById('healthLabel');
+  const termDot = document.getElementById('termDot');
+  const modeBadge = document.getElementById('modeBadge');
+  const clockEl = document.getElementById('clock');
+
+  const runAllBtn = document.getElementById('runAll');
+  const roundBtns = [0, 1, 2].map((n) => document.getElementById('round' + n));
+  const clearBtn = document.getElementById('clearLog');
+
+  let isBusy = false;
+  let serverMode = null;
+
+  function pad(n, len) { return String(n).padStart(len, '0'); }
+
+  function nowStamp() {
+    const d = new Date();
+    return `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}.${pad(d.getMilliseconds(), 3)}`;
+  }
+
+  function tickClock() {
+    const d = new Date();
+    clockEl.textContent = `${pad(d.getHours(), 2)}:${pad(d.getMinutes(), 2)}:${pad(d.getSeconds(), 2)}`;
+  }
+  tickClock();
+  setInterval(tickClock, 1000);
+
+  function escapeHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+
+  function highlightJson(obj) {
+    const raw = JSON.stringify(obj, null, 2);
+    const escaped = escapeHtml(raw);
+    return escaped.replace(
+      /("(?:[^"\\]|\\.)*")(\s*:)?|\b(-?\d+(?:\.\d+)?)\b|\b(true|false|null)\b/g,
+      (match, str, colon, num, bool) => {
+        if (str) return `<span class="${colon ? 'jk' : 'jstr'}">${str}</span>${colon || ''}`;
+        if (num) return `<span class="jnum">${num}</span>`;
+        if (bool) return `<span class="jbool">${bool}</span>`;
+        return match;
+      },
+    );
+  }
+
+  function removeCursor() {
+    const c = logEl.querySelector('.cursor');
+    if (c) c.remove();
+  }
+
+  function appendLine(html) {
+    removeCursor();
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = html + '<span class="cursor"></span>';
+    logEl.appendChild(line);
+    logEl.scrollTop = logEl.scrollHeight;
+    return line;
+  }
+
+  function logRequest(round, withPayment) {
+    const body = ROUND_BODIES[round];
+    const headerNote = withPayment ? ' + X-PAYMENT' : '';
+    appendLine(
+      `<span class="ts">[${nowStamp()}]</span> <span class="arrow-out">→ POST /negotiate${headerNote}</span>`,
+    );
+    appendLine(`<div class="log-json">${highlightJson(body)}</div>`);
+  }
+
+  function logResponse(status, json) {
+    const codeCls = status === 200 ? 'code-200' : status === 402 ? 'code-402' : 'code-err';
+    appendLine(
+      `<span class="ts">[${nowStamp()}]</span> <span class="arrow-in">←</span> <span class="${codeCls}">${status}</span>`,
+    );
+    appendLine(`<div class="log-json">${highlightJson(json)}</div>`);
+  }
+
+  function logNote(text) {
+    appendLine(`<span class="log-note">// ${escapeHtml(text)}</span>`);
+  }
+
+  function logError(text) {
+    appendLine(`<span class="code-err">✕ ${escapeHtml(text)}</span>`);
+    corsBanner.classList.add('show');
+    healthDot.className = 'dot bad';
+    healthLabel.textContent = 'UNREACHABLE';
+    termDot.className = 'dot bad';
+  }
+
+  function setBusy(busy) {
+    isBusy = busy;
+    runAllBtn.disabled = busy;
+    roundBtns.forEach((b) => (b.disabled = busy));
+    termDot.className = busy ? 'dot pending' : (serverMode ? 'dot live' : 'dot');
+  }
+
+  function setActiveRound(n) {
+    roundBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.round) === n));
+  }
+
+  function updateReadout(round, json) {
+    document.getElementById('rRound').textContent = round;
+    const statusEl = document.getElementById('rStatus');
+    statusEl.textContent = json.status || '—';
+    statusEl.className = 'v status-' + (json.status || '');
+    document.getElementById('rPrice').textContent =
+      typeof json.recommended_price === 'number' ? json.recommended_price.toFixed(2) : '—';
+  }
+
+  async function callNegotiate(round, withPayment) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (withPayment) {
+      headers['X-PAYMENT'] = `demo_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+    const res = await fetch(`${BASE_URL}/negotiate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(ROUND_BODIES[round]),
+    });
+    const json = await res.json().catch(() => ({}));
+    return { status: res.status, json };
+  }
+
+  async function runRound(n) {
+    setActiveRound(n);
+    logRequest(n, false);
+    let first;
+    try {
+      first = await callNegotiate(n, false);
+    } catch (err) {
+      logError(`request failed — ${err.message}`);
+      throw err;
+    }
+    logResponse(first.status, first.json);
+
+    if (first.status !== 402) {
+      updateReadout(n, first.json);
+      return first.json;
+    }
+
+    logNote(`payment required — server mode is ${serverMode || 'unknown'}; attaching mock X-PAYMENT`);
+    logRequest(n, true);
+    let second;
+    try {
+      second = await callNegotiate(n, true);
+    } catch (err) {
+      logError(`request failed — ${err.message}`);
+      throw err;
+    }
+    logResponse(second.status, second.json);
+    updateReadout(n, second.json);
+    return second.json;
+  }
+
+  function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+  async function runAll() {
+    if (isBusy) return;
+    setBusy(true);
+    try {
+      for (const n of [0, 1, 2]) {
+        await runRound(n);
+        await sleep(500);
+      }
+      logNote('negotiation complete');
+    } catch (err) {
+      // already logged
+    } finally {
+      setBusy(false);
+      removeCursor();
+      appendLine('<span class="cursor"></span>');
+    }
+  }
+
+  async function runSingle(n) {
+    if (isBusy) return;
+    setBusy(true);
+    try {
+      await runRound(n);
+    } catch (err) {
+      // already logged
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  runAllBtn.addEventListener('click', runAll);
+  roundBtns.forEach((b) => {
+    b.addEventListener('click', () => runSingle(Number(b.dataset.round)));
+  });
+  clearBtn.addEventListener('click', () => {
+    logEl.innerHTML = '<div class="log-line log-note">// cleared<span class="cursor"></span></div>';
+  });
+
+  async function checkHealth() {
+    try {
+      const res = await fetch(`${BASE_URL}/health`);
+      const data = await res.json();
+      serverMode = data.paymentMode || 'unknown';
+      healthDot.className = 'dot live';
+      healthLabel.textContent = 'API ONLINE';
+      termDot.className = 'dot live';
+      modeBadge.textContent = `MODE: ${serverMode.toUpperCase()}`;
+      modeBadge.classList.toggle('mock', serverMode === 'mock-x402');
+    } catch (err) {
+      healthDot.className = 'dot bad';
+      healthLabel.textContent = 'UNREACHABLE';
+      termDot.className = 'dot bad';
+      modeBadge.textContent = 'MODE: UNKNOWN';
+      corsBanner.classList.add('show');
+    }
+  }
+
+  checkHealth();
+})();
+</script>
+
+</body>
+</html>

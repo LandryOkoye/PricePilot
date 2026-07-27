@@ -25,6 +25,7 @@
 
 require('dotenv').config();
 const { ethers } = require('ethers');
+const { buildSignedPaymentPayload } = require('../src/payment/signPayment');
 
 const SERVER_URL = process.env.TEST_BUYER_SERVER_URL || 'http://localhost:3000';
 const PRIVATE_KEY = process.env.TEST_BUYER_PRIVATE_KEY;
@@ -37,22 +38,6 @@ const NEGOTIATE_BODY = {
   requester_context: { requester_id: 'test-buyer-script', deadline_hours: 24 },
   market_reference_price: 90,
   round: 0,
-};
-
-const ERC20_EIP712_ABI = [
-  'function name() view returns (string)',
-  'function version() view returns (string)',
-];
-
-const EIP3009_TYPES = {
-  TransferWithAuthorization: [
-    { name: 'from', type: 'address' },
-    { name: 'to', type: 'address' },
-    { name: 'value', type: 'uint256' },
-    { name: 'validAfter', type: 'uint256' },
-    { name: 'validBefore', type: 'uint256' },
-    { name: 'nonce', type: 'bytes32' },
-  ],
 };
 
 function requireEnv() {
@@ -72,84 +57,6 @@ async function postNegotiate(xPaymentHeader) {
   });
   const body = await response.json().catch(() => ({}));
   return { status: response.status, body };
-}
-
-// Cross-checks the challenge's declared extra.name/extra.version against
-// the asset contract's own name()/version() — warns on mismatch, and warns
-// (rather than silently trusting) when the check can't run at all.
-async function crossCheckDomain(asset, extra) {
-  if (!RPC_URL) {
-    console.warn(
-      '⚠️  X_LAYER_RPC_URL not set — skipping on-chain domain cross-check, ' +
-      `trusting challenge-declared extra.name="${extra.name}" / extra.version="${extra.version}"`,
-    );
-    return;
-  }
-
-  const provider = new ethers.JsonRpcProvider(RPC_URL);
-  const contract = new ethers.Contract(asset, ERC20_EIP712_ABI, provider);
-
-  const onChainName = await contract.name();
-  if (onChainName !== extra.name) {
-    console.warn(
-      `⚠️  Domain name mismatch: challenge declared "${extra.name}", contract reports "${onChainName}"`,
-    );
-  }
-
-  let onChainVersion = null;
-  try {
-    onChainVersion = await contract.version();
-  } catch (err) {
-    console.warn(
-      `Contract at ${asset} does not expose version() (${err.message}) — ` +
-      `falling back to challenge-declared extra.version="${extra.version}"`,
-    );
-  }
-
-  if (onChainVersion !== null && onChainVersion !== extra.version) {
-    console.warn(
-      `⚠️  Domain version mismatch: challenge declared "${extra.version}", contract reports "${onChainVersion}"`,
-    );
-  }
-}
-
-async function buildSignedPaymentPayload(wallet, accepted) {
-  const { network, amount, asset, payTo, extra } = accepted;
-
-  await crossCheckDomain(asset, extra);
-
-  const chainId = Number(network.split(':')[1]);
-  const domain = {
-    name: extra.name,
-    version: extra.version,
-    chainId,
-    verifyingContract: asset,
-  };
-
-  const now = Math.floor(Date.now() / 1000);
-  const authorization = {
-    from: wallet.address,
-    to: payTo,
-    value: amount,
-    validAfter: '0',
-    validBefore: String(now + 300),
-    nonce: ethers.hexlify(ethers.randomBytes(32)),
-  };
-
-  const signFn = typeof wallet.signTypedData === 'function'
-    ? wallet.signTypedData.bind(wallet)
-    : wallet._signTypedData.bind(wallet);
-
-  const signature = await signFn(domain, EIP3009_TYPES, authorization);
-
-  const paymentPayload = {
-    x402Version: 2,
-    scheme: 'exact',
-    network,
-    payload: { signature, authorization },
-  };
-
-  return Buffer.from(JSON.stringify(paymentPayload)).toString('base64');
 }
 
 async function main() {
@@ -172,7 +79,7 @@ async function main() {
   }
 
   console.log(`\n--- Step 2: build + sign the EIP-3009 authorization ---`);
-  const xPaymentHeader = await buildSignedPaymentPayload(wallet, accepted);
+  const xPaymentHeader = await buildSignedPaymentPayload(wallet, accepted, { rpcUrl: RPC_URL });
   console.log(`X-PAYMENT header (base64, ${xPaymentHeader.length} chars): ${xPaymentHeader.slice(0, 60)}...`);
 
   console.log(`\n--- Step 3: retry POST /negotiate with X-PAYMENT ---`);

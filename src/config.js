@@ -36,6 +36,13 @@ const config = {
     secretKey: process.env.OKX_SECRET_KEY || '',
     passphrase: process.env.OKX_PASSPHRASE || '',
   },
+  devBuyer: {
+    // Dev/demo-only wallet used by the /dev/sign-payment endpoint (and by
+    // scripts/test-buyer.js) to produce a real signed EIP-3009 authorization
+    // against our own server. Must hold only a small amount of the
+    // configured stablecoin — never a key with meaningful funds.
+    privateKey: process.env.TEST_BUYER_PRIVATE_KEY || '',
+  },
 };
 
 module.exports = config;

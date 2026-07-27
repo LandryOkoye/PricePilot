@@ -2,238 +2,639 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>dynamic-pricing-negotiator — test UI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>pricepilot :: negotiation console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-  * { box-sizing: border-box; }
-  body {
-    font-family: -apple-system, Segoe UI, Helvetica, Arial, sans-serif;
-    max-width: 960px;
-    margin: 0 auto;
-    padding: 20px;
-    color: #1a1a1a;
-    background: #f7f7f7;
+  :root {
+    --bg:        #0a0c0b;
+    --bg-panel:  #0f1210;
+    --bg-raised: #141813;
+    --border:    #262b26;
+    --border-lo: #1a1e1a;
+    --text:      #e9e7dd;
+    --muted:     #8b9187;
+    --muted-lo:  #5f6560;
+    --accent:    #3ddc84;
+    --accent-dim: #1f7a48;
+    --amber:     #e8a33d;
+    --red:       #e5484d;
+    --radius:    3px;
   }
-  h1 { font-size: 20px; margin-bottom: 4px; }
-  h2 { font-size: 15px; margin: 0 0 10px; text-transform: uppercase; letter-spacing: 0.04em; color: #444; }
-  section {
-    background: #fff;
-    border: 1px solid #ddd;
-    border-radius: 6px;
-    padding: 16px;
-    margin-bottom: 16px;
-  }
-  .mode-badge {
-    display: inline-block;
-    font-weight: bold;
-    font-size: 14px;
-    padding: 6px 14px;
-    border-radius: 4px;
-    margin-bottom: 16px;
-    letter-spacing: 0.03em;
-  }
-  .mode-mock { background: #fff3cd; color: #664d03; border: 1px solid #ffe69c; }
-  .mode-live { background: #f8d7da; color: #58151c; border: 1px solid #f1aeb5; }
-  .mode-unknown { background: #e2e3e5; color: #41464b; border: 1px solid #d3d6d8; }
 
-  label { display: block; font-size: 12px; color: #555; margin-bottom: 2px; }
-  .field { margin-bottom: 10px; }
-  input {
-    width: 100%;
-    padding: 6px 8px;
-    font-size: 14px;
-    border: 1px solid #ccc;
-    border-radius: 4px;
+  * { box-sizing: border-box; }
+
+  html, body {
+    height: 100%;
+    margin: 0;
   }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+
+  body {
+    font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, Menlo, monospace;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  ::selection { background: var(--accent-dim); color: var(--text); }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-panel); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: var(--radius); }
+  ::-webkit-scrollbar-thumb:hover { background: var(--muted-lo); }
+
+  a { color: var(--accent); }
 
   button {
-    font-size: 14px;
-    padding: 8px 14px;
-    border-radius: 4px;
-    border: 1px solid #333;
-    background: #222;
-    color: #fff;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 9px 14px;
+    min-height: 38px;
+    border-radius: var(--radius);
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
     cursor: pointer;
-    margin-right: 8px;
+    transition: border-color 150ms ease, color 150ms ease, background-color 150ms ease;
   }
-  button.secondary { background: #fff; color: #222; }
-  button.danger { background: #b02a37; border-color: #b02a37; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
 
-  pre {
-    font-family: "SFMono-Regular", Consolas, Menlo, monospace;
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #062012;
+  }
+  button.primary:hover { background: #52e396; border-color: #52e396; }
+
+  button.danger { border-color: var(--red); color: var(--red); }
+  button.danger:hover { background: rgba(229, 72, 77, 0.1); }
+
+  button.small { padding: 5px 10px; min-height: 28px; font-size: 11px; }
+
+  label {
+    display: block;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+
+  input {
+    width: 100%;
+    font-family: inherit;
     font-size: 13px;
-    background: #1e1e1e;
-    color: #d4d4d4;
+    color: var(--text);
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    padding: 6px 2px;
+    border-radius: 0;
+  }
+  input:focus {
+    outline: none;
+    border-bottom-color: var(--accent);
+  }
+  input:disabled {
+    color: var(--muted-lo);
+    border-bottom-color: var(--border-lo);
+  }
+  input::placeholder { color: var(--muted-lo); }
+
+  .field { margin-bottom: 14px; }
+  .field-note { font-size: 10px; color: var(--muted-lo); margin-top: 3px; }
+
+  /* ---------- top bar ---------- */
+  .topbar {
+    height: 52px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+  }
+  .brand {
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .brand .dim { color: var(--muted); font-weight: 400; }
+
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    padding: 5px 10px;
+    border-radius: var(--radius);
+    border: 1px solid currentColor;
+    white-space: nowrap;
+  }
+  .badge-mock  { color: var(--amber); background: rgba(232, 163, 61, 0.08); }
+  .badge-live  { color: var(--red);   background: rgba(229, 72, 77, 0.08); }
+  .badge-unknown { color: var(--muted); background: rgba(139, 145, 135, 0.08); }
+
+  .health {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--muted-lo);
+    flex-shrink: 0;
+  }
+  .dot-on  { background: var(--accent); box-shadow: 0 0 0 2px rgba(61, 220, 132, 0.15); }
+  .dot-off { background: var(--red); box-shadow: 0 0 0 2px rgba(229, 72, 77, 0.15); }
+
+  .endpoint-url {
+    font-size: 11px;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+    text-align: right;
+  }
+
+  /* ---------- layout ---------- */
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr 340px;
+    height: calc(100vh - 52px);
+  }
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 1fr; height: auto; }
+    .panel { max-height: none !important; }
+  }
+
+  .panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .panel-left  { border-right: 1px solid var(--border); }
+  .panel-right { border-left: 1px solid var(--border); }
+
+  .panel-header {
+    padding: 10px 14px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-panel);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .panel-body {
+    padding: 16px 14px;
+    overflow-y: auto;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .actions { display: flex; gap: 8px; margin-top: 4px; }
+  .actions button { flex: 1; }
+
+  /* ---------- 402 / error blocks ---------- */
+  .callout {
+    margin-top: 16px;
     padding: 12px;
-    border-radius: 4px;
-    overflow-x: auto;
+    border-radius: var(--radius);
+    border: 1px solid var(--amber);
+    background: rgba(232, 163, 61, 0.06);
+  }
+  .callout.error { border-color: var(--red); background: rgba(229, 72, 77, 0.06); }
+  .callout h3 {
+    margin: 0 0 8px;
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--amber);
+  }
+  .callout.error h3 { color: var(--red); }
+  .callout pre {
+    margin: 0 0 10px;
+    font-size: 11px;
     white-space: pre-wrap;
     word-break: break-word;
+    color: var(--muted);
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- center log ---------- */
+  .log-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .log-toolbar .live-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.25; }
   }
 
-  .panel-402 {
-    border: 2px solid #b02a37;
-    background: #fff5f5;
-    padding: 12px;
-    border-radius: 6px;
-    margin-top: 12px;
+  .log {
+    font-size: 12px;
   }
-  .panel-402 h3 { margin: 0 0 8px; color: #b02a37; }
+  .log-entry {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-lo);
+  }
+  .log-entry:first-child { padding-top: 0; }
+  .log-entry.enter {
+    animation: entryIn 220ms ease-out;
+  }
+  @keyframes entryIn {
+    from { opacity: 0; transform: translateY(3px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
 
-  .key-fields {
+  .log-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .ts { color: var(--muted-lo); font-size: 11px; }
+  .method { color: var(--text); font-weight: 700; }
+  .path { color: var(--muted); }
+  .status-code {
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: var(--radius);
+    font-size: 11px;
+  }
+  .status-200 { color: var(--accent); background: rgba(61, 220, 132, 0.1); }
+  .status-402 { color: var(--amber); background: rgba(232, 163, 61, 0.1); }
+  .status-4xx, .status-5xx, .status-error { color: var(--red); background: rgba(229, 72, 77, 0.1); }
+  .latency { color: var(--muted-lo); font-size: 11px; margin-left: auto; }
+
+  .jsonblock {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--bg-raised);
+    border: 1px solid var(--border-lo);
+    border-radius: var(--radius);
+    font-size: 11.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+    white-space: pre;
+  }
+  .jkey  { color: #7fb8e8; }
+  .jstr  { color: var(--accent); }
+  .jnum  { color: var(--amber); }
+  .jbool { color: #c792ea; }
+  .jnull { color: var(--muted); }
+
+  .log-empty { color: var(--muted-lo); font-size: 12px; }
+
+  .cursor-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    color: var(--muted-lo);
+    font-size: 12px;
+  }
+  .blink-cursor {
+    display: inline-block;
+    width: 7px; height: 14px;
+    background: var(--accent);
+    animation: blink 1s step-end infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .log-entry.enter, .blink-cursor, .live-dot { animation: none; }
+  }
+
+  /* ---------- payment confirmation ---------- */
+  .payment-confirm {
+    margin: 0 0 16px;
+    padding: 14px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: rgba(61, 220, 132, 0.05);
+  }
+  .payment-confirm h3 {
+    margin: 0 0 10px;
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .payment-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    margin-bottom: 14px;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px 16px;
   }
-  .key-fields .item {
-    background: #f0f4f8;
-    border-radius: 4px;
-    padding: 10px;
+  .payment-grid .k { font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .payment-grid .v { font-size: 13px; margin-top: 2px; word-break: break-all; }
+  .txhash-row { display: flex; align-items: center; gap: 8px; }
+  .copy-feedback { font-size: 10px; color: var(--accent); opacity: 0; transition: opacity 150ms ease; }
+  .copy-feedback.show { opacity: 1; }
+
+  /* ---------- tables ---------- */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--border-lo); }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
   }
-  .key-fields .label { font-size: 11px; color: #666; text-transform: uppercase; }
-  .key-fields .value { font-size: 18px; font-weight: bold; margin-top: 2px; }
-  .status-counter { color: #b8860b; }
-  .status-accept { color: #1a7d3c; }
-  .status-walk_away { color: #b02a37; }
+  td { color: var(--text); }
+  .muted { color: var(--muted); }
+  .status-accept { color: var(--accent); }
+  .status-counter { color: var(--amber); }
+  .status-walk_away { color: var(--red); }
 
-  .reasoning-box {
-    font-size: 17px;
-    line-height: 1.4;
-    background: #f0f4f8;
-    border-radius: 4px;
-    padding: 12px 14px;
-    margin-bottom: 14px;
+  .subsection {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  .subsection-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 10px;
   }
 
-  table { width: 100%; border-collapse: collapse; font-size: 13px; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #eee; }
-  th { color: #555; font-weight: 600; }
-  .mono { font-family: Consolas, Menlo, monospace; }
-
-  .hidden { display: none; }
-  .muted { color: #888; font-size: 12px; }
+  .mono-trunc {
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--muted);
+  }
 </style>
 </head>
 <body>
 
-<h1>dynamic-pricing-negotiator — test UI</h1>
-<p class="muted">Developer testing tool. Not the production ASP interface.</p>
+<header class="topbar">
+  <div class="brand">PRICEPILOT <span class="dim">// negotiation console</span></div>
+  <span id="modeBadge" class="badge badge-unknown">MODE: …</span>
+  <span id="healthIndicator" class="health"><span id="healthDot" class="dot"></span><span id="healthText">checking…</span></span>
+  <span id="endpointUrl" class="endpoint-url"></span>
+</header>
 
-<div id="modeBadge" class="mode-badge mode-unknown">MODE: LOADING…</div>
+<main class="layout">
 
-<section>
-  <h2>Negotiation Request</h2>
-  <div class="grid">
-    <div class="field">
-      <label>task_category</label>
-      <input id="task_category" type="text" value="data-labeling">
-    </div>
-    <div class="field">
-      <label>requester_id</label>
-      <input id="requester_id" type="text" value="req-42">
-    </div>
-    <div class="field">
-      <label>floor_price</label>
-      <input id="floor_price" type="number" value="50">
-    </div>
-    <div class="field">
-      <label>target_price</label>
-      <input id="target_price" type="number" value="100">
-    </div>
-    <div class="field">
-      <label>deadline_hours (optional)</label>
-      <input id="deadline_hours" type="number" value="24">
-    </div>
-    <div class="field">
-      <label>market_reference_price (optional)</label>
-      <input id="market_reference_price" type="number" value="90">
-    </div>
-    <div class="field">
-      <label>round</label>
-      <input id="round" type="number" value="0">
-    </div>
-    <div class="field">
-      <label>requester_last_offer (only used when round &gt; 0)</label>
-      <input id="requester_last_offer" type="number" placeholder="e.g. 90">
-    </div>
-  </div>
+  <!-- LEFT: negotiation input -->
+  <section class="panel panel-left">
+    <div class="panel-header">Negotiation Input</div>
+    <div class="panel-body">
+      <div class="field">
+        <label for="task_category">task_category</label>
+        <input id="task_category" type="text" value="data-labeling">
+      </div>
+      <div class="field">
+        <label for="requester_id">requester_id</label>
+        <input id="requester_id" type="text" value="req-42">
+      </div>
+      <div class="field">
+        <label for="floor_price">floor_price</label>
+        <input id="floor_price" type="number" value="50">
+      </div>
+      <div class="field">
+        <label for="target_price">target_price</label>
+        <input id="target_price" type="number" value="100">
+      </div>
+      <div class="field">
+        <label for="deadline_hours">deadline_hours (optional)</label>
+        <input id="deadline_hours" type="number" value="24">
+      </div>
+      <div class="field">
+        <label for="market_reference_price">market_reference_price (optional)</label>
+        <input id="market_reference_price" type="number" value="90">
+      </div>
+      <div class="field">
+        <label for="round">round</label>
+        <input id="round" type="number" value="0" min="0">
+      </div>
+      <div class="field">
+        <label for="requester_last_offer">requester_last_offer</label>
+        <input id="requester_last_offer" type="number" placeholder="e.g. 90" disabled>
+        <div class="field-note">enabled only when round &gt; 0</div>
+      </div>
 
-  <button id="sendBtn" onclick="sendRequest()">Send Request</button>
-  <button class="secondary" onclick="newNegotiation()">New Negotiation</button>
+      <div class="actions">
+        <button id="sendBtn" class="primary" onclick="sendRequest()">SEND_REQUEST</button>
+        <button onclick="newNegotiation()">RESET</button>
+      </div>
 
-  <div id="panel402" class="panel-402 hidden">
-    <h3>402 — Payment Required</h3>
-    <pre id="challengeJson"></pre>
-    <button onclick="attachPaymentAndRetry()">Simulate Payment &amp; Retry</button>
-  </div>
+      <div id="panel402" class="callout hidden">
+        <h3>402 :: payment required</h3>
+        <pre id="challengeJson" class="jsonblock" style="background:transparent;border:none;padding:0;margin-bottom:10px;"></pre>
+        <button id="payBtn" class="primary" style="width:100%;" onclick="attachPaymentAndRetry()">ATTACH_PAYMENT_&amp;_RETRY</button>
+      </div>
 
-  <div id="errorPanel" class="panel-402 hidden">
-    <h3>Request Error</h3>
-    <pre id="errorJson"></pre>
-  </div>
-</section>
-
-<section id="responseSection" class="hidden">
-  <h2>Response</h2>
-  <div class="key-fields">
-    <div class="item">
-      <div class="label">Status</div>
-      <div id="fieldStatus" class="value">—</div>
+      <div id="errorPanel" class="callout error hidden">
+        <h3>request error</h3>
+        <pre id="errorJson"></pre>
+      </div>
     </div>
-    <div class="item">
-      <div class="label">Recommended Price</div>
-      <div id="fieldPrice" class="value">—</div>
-    </div>
-    <div class="item">
-      <div class="label">Round</div>
-      <div id="fieldRound" class="value">—</div>
-    </div>
-    <div class="item">
-      <div class="label">Payment Tx</div>
-      <div id="fieldTx" class="value mono" style="font-size:12px;">—</div>
-    </div>
-  </div>
-  <div id="reasoningBox" class="reasoning-box"></div>
-  <pre id="responseJson"></pre>
-</section>
+  </section>
 
-<section>
-  <h2>Negotiation History (this session)</h2>
-  <table>
-    <thead>
-      <tr><th>Round</th><th>requester_last_offer sent</th><th>Status</th><th>Recommended Price</th></tr>
-    </thead>
-    <tbody id="historyBody">
-      <tr><td colspan="4" class="muted">No requests yet.</td></tr>
-    </tbody>
-  </table>
-</section>
+  <!-- CENTER: live request/response log -->
+  <section class="panel panel-center">
+    <div class="panel-header">
+      <span class="log-toolbar"><span class="live-dot"></span> session.log</span>
+      <button class="small" onclick="clearLog()">CLEAR</button>
+    </div>
+    <div class="panel-body">
 
-<section>
-  <h2>Payment Log</h2>
-  <button class="secondary" onclick="refreshPaymentsLog()">Refresh</button>
-  <table style="margin-top:10px;">
-    <thead>
-      <tr><th>Timestamp</th><th>mockTxHash</th><th>Amount</th></tr>
-    </thead>
-    <tbody id="paymentsBody">
-      <tr><td colspan="3" class="muted">Not loaded yet — click Refresh.</td></tr>
-    </tbody>
-  </table>
-</section>
+      <div id="paymentConfirm" class="payment-confirm hidden">
+        <h3>✓ payment settled</h3>
+        <div class="payment-grid">
+          <div>
+            <div class="k">tx_hash</div>
+            <div class="v txhash-row">
+              <span id="pcTxHash" class="mono-trunc">—</span>
+              <button class="small" onclick="copyTxHash()">COPY</button>
+              <span id="copyFeedback" class="copy-feedback">copied</span>
+            </div>
+          </div>
+          <div>
+            <div class="k">amount</div>
+            <div class="v" id="pcAmount">—</div>
+          </div>
+          <div>
+            <div class="k">asset</div>
+            <div class="v" id="pcAsset">—</div>
+          </div>
+          <div>
+            <div class="k">mode</div>
+            <div class="v" id="pcMode">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="logContainer" class="log">
+        <div class="log-empty">No requests yet — send a negotiation to begin.</div>
+      </div>
+
+      <div class="cursor-line"><span class="blink-cursor"></span></div>
+    </div>
+  </section>
+
+  <!-- RIGHT: history + payments log -->
+  <aside class="panel panel-right">
+    <div class="panel-header">Negotiation History</div>
+    <div class="panel-body">
+      <table>
+        <thead>
+          <tr><th>Rnd</th><th>Offer Sent</th><th>Status</th><th>Rec. Price</th></tr>
+        </thead>
+        <tbody id="historyBody">
+          <tr><td colspan="4" class="muted">No requests yet.</td></tr>
+        </tbody>
+      </table>
+
+      <div class="subsection">
+        <div class="subsection-title">
+          <span>Payments Log</span>
+          <button class="small" onclick="refreshPaymentsLog()">REFRESH</button>
+        </div>
+        <table>
+          <thead>
+            <tr><th>Time</th><th>TxHash</th><th>Amt</th></tr>
+          </thead>
+          <tbody id="paymentsBody">
+            <tr><td colspan="3" class="muted">Not loaded.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </aside>
+
+</main>
 
 <script>
   let history = [];
   let lastRequestBody = null;
+  let lastChallenge = null;
+  let paymentMode = 'unknown';
+  let lastTxHash = '';
+
+  // ---------- helpers ----------
+
+  function num(id) {
+    const v = document.getElementById(id).value;
+    return v === '' ? undefined : Number(v);
+  }
+  function str(id) {
+    return document.getElementById(id).value;
+  }
+  function showPanel(id, show) {
+    document.getElementById(id).classList.toggle('hidden', !show);
+  }
+  function nowStamp() {
+    const d = new Date();
+    return d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  }
+  function statusClass(status) {
+    if (status === 200) return 'status-200';
+    if (status === 402) return 'status-402';
+    if (status >= 500) return 'status-5xx';
+    if (status >= 400) return 'status-4xx';
+    return 'status-error';
+  }
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+  function syntaxHighlight(obj) {
+    const json = escapeHtml(JSON.stringify(obj, null, 2));
+    return json.replace(
+      /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+      (match) => {
+        let cls = 'jnum';
+        if (/^"/.test(match)) {
+          cls = /:$/.test(match) ? 'jkey' : 'jstr';
+        } else if (/true|false/.test(match)) {
+          cls = 'jbool';
+        } else if (/null/.test(match)) {
+          cls = 'jnull';
+        }
+        return '<span class="' + cls + '">' + match + '</span>';
+      },
+    );
+  }
+
+  // ---------- log rendering ----------
+
+  function appendLogEntry({ method, endpoint, status, body, latencyMs, note }) {
+    const container = document.getElementById('logContainer');
+    const empty = container.querySelector('.log-empty');
+    if (empty) empty.remove();
+
+    const entry = document.createElement('div');
+    entry.className = 'log-entry enter';
+
+    const statusHtml = status
+      ? `<span class="status-code ${statusClass(status)}">${status}</span>`
+      : `<span class="status-code status-error">ERR</span>`;
+
+    entry.innerHTML = `
+      <div class="log-line">
+        <span class="ts">${nowStamp()}</span>
+        <span class="method">${method}</span>
+        <span class="path">${endpoint}</span>
+        ${statusHtml}
+        ${latencyMs !== undefined ? `<span class="latency">${latencyMs}ms</span>` : ''}
+      </div>
+      ${note ? `<div class="field-note" style="margin-bottom:6px;">${escapeHtml(note)}</div>` : ''}
+      <pre class="jsonblock">${syntaxHighlight(body)}</pre>
+    `;
+
+    container.appendChild(entry);
+    entry.scrollIntoView({ block: 'end', behavior: 'smooth' });
+    setTimeout(() => entry.classList.remove('enter'), 250);
+  }
+
+  function clearLog() {
+    const container = document.getElementById('logContainer');
+    container.innerHTML = '<div class="log-empty">No requests yet — send a negotiation to begin.</div>';
+  }
+
+  // ---------- form ----------
 
   function readFormBody() {
-    const num = (id) => {
-      const v = document.getElementById(id).value;
-      return v === '' ? undefined : Number(v);
-    };
-    const str = (id) => document.getElementById(id).value;
-
     const round = num('round') ?? 0;
     const body = {
       task_category: str('task_category'),
@@ -252,49 +653,93 @@
     return body;
   }
 
-  function showPanel(id, show) {
-    document.getElementById(id).classList.toggle('hidden', !show);
+  function syncRoundGatedField() {
+    const round = num('round') ?? 0;
+    document.getElementById('requester_last_offer').disabled = round <= 0;
   }
+  document.getElementById('round').addEventListener('input', syncRoundGatedField);
+
+  // ---------- request flow ----------
 
   async function sendRequest() {
     showPanel('panel402', false);
     showPanel('errorPanel', false);
     const body = readFormBody();
     lastRequestBody = body;
-    await postNegotiate(body, /* withPayment */ false);
+    await postNegotiate(body, {});
   }
 
   async function attachPaymentAndRetry() {
-    // ---- REAL PAYMENT SWAP POINT ----
-    // In mock-x402 mode, this fakes payment by sending an X-PAYMENT header
-    // with a placeholder value; the server accepts anything non-empty.
-    // When wiring up real okx-x402, replace the header line below with an
-    // actual wallet-signed payment payload obtained from the OKX x402
-    // facilitator flow, instead of the hardcoded string.
-    showPanel('panel402', false);
-    await postNegotiate(lastRequestBody, /* withPayment */ true);
-    // ---- END REAL PAYMENT SWAP POINT ----
+    const payBtn = document.getElementById('payBtn');
+    payBtn.disabled = true;
+    payBtn.textContent = 'PROCESSING…';
+    try {
+      if (paymentMode === 'okx-x402') {
+        await attachRealPaymentAndRetry();
+      } else {
+        await postNegotiate(lastRequestBody, { xPaymentHeader: 'mock-payment-payload' });
+      }
+    } finally {
+      payBtn.disabled = false;
+      payBtn.textContent = 'ATTACH_PAYMENT_&_RETRY';
+      showPanel('panel402', false);
+    }
   }
 
-  async function postNegotiate(body, withPayment) {
-    const headers = { 'Content-Type': 'application/json' };
-    if (withPayment) {
-      headers['X-PAYMENT'] = 'fake-payment-payload';
+  async function attachRealPaymentAndRetry() {
+    const start = performance.now();
+    let res, data;
+    try {
+      res = await fetch('/dev/sign-payment', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ paymentRequirements: lastChallenge }),
+      });
+      data = await res.json();
+    } catch (err) {
+      appendLogEntry({ method: 'POST', endpoint: '/dev/sign-payment', status: 0, body: { error: err.message } });
+      showError({ error: 'Network error calling /dev/sign-payment: ' + err.message });
+      return;
+    }
+    const latencyMs = Math.round(performance.now() - start);
+    appendLogEntry({
+      method: 'POST',
+      endpoint: '/dev/sign-payment',
+      status: res.status,
+      body: data,
+      latencyMs,
+      note: 'server-side demo wallet signs a real EIP-3009 authorization',
+    });
+
+    if (res.status !== 200) {
+      showError(data);
+      return;
     }
 
+    await postNegotiate(lastRequestBody, { xPaymentHeader: data.xPaymentHeader });
+  }
+
+  async function postNegotiate(body, { xPaymentHeader }) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (xPaymentHeader) headers['X-PAYMENT'] = xPaymentHeader;
+
+    const start = performance.now();
     let res, data;
     try {
       res = await fetch('/negotiate', { method: 'POST', headers, body: JSON.stringify(body) });
       data = await res.json();
     } catch (err) {
+      appendLogEntry({ method: 'POST', endpoint: '/negotiate', status: 0, body: { error: err.message } });
       showError({ error: 'Network error: ' + err.message });
       return;
     }
+    const latencyMs = Math.round(performance.now() - start);
+    appendLogEntry({ method: 'POST', endpoint: '/negotiate', status: res.status, body: data, latencyMs });
 
     if (res.status === 402) {
-      document.getElementById('challengeJson').textContent = JSON.stringify(data, null, 2);
+      lastChallenge = data.accepts && data.accepts[0];
+      document.getElementById('challengeJson').innerHTML = syntaxHighlight(data);
       showPanel('panel402', true);
-      showPanel('responseSection', false);
       return;
     }
 
@@ -309,18 +754,12 @@
   function showError(data) {
     document.getElementById('errorJson').textContent = JSON.stringify(data, null, 2);
     showPanel('errorPanel', true);
-    showPanel('responseSection', false);
   }
 
   function handleNegotiateResponse(data, requestBody) {
-    document.getElementById('fieldStatus').textContent = data.status;
-    document.getElementById('fieldStatus').className = 'value status-' + data.status;
-    document.getElementById('fieldPrice').textContent = data.recommended_price;
-    document.getElementById('fieldRound').textContent = data.round;
-    document.getElementById('fieldTx').textContent = data.payment ? data.payment.mockTxHash : '—';
-    document.getElementById('reasoningBox').textContent = data.reasoning;
-    document.getElementById('responseJson').textContent = JSON.stringify(data, null, 2);
-    showPanel('responseSection', true);
+    if (data.payment) {
+      showPaymentConfirm(data.payment);
+    }
 
     history.push({
       round: data.round,
@@ -330,8 +769,32 @@
     });
     renderHistory();
 
-    // Convenience: bump the round field for the next request in the sequence.
     document.getElementById('round').value = data.round + 1;
+    syncRoundGatedField();
+  }
+
+  function showPaymentConfirm(payment) {
+    const txHash = payment.txHash || payment.mockTxHash || '—';
+    lastTxHash = txHash;
+    document.getElementById('pcTxHash').textContent = truncateHash(txHash);
+    document.getElementById('pcAmount').textContent = payment.amount !== undefined ? payment.amount : '—';
+    document.getElementById('pcAsset').textContent = payment.asset || '—';
+    document.getElementById('pcMode').textContent = paymentMode.toUpperCase();
+    showPanel('paymentConfirm', true);
+  }
+
+  function truncateHash(hash) {
+    if (!hash || hash.length <= 20) return hash;
+    return hash.slice(0, 10) + '…' + hash.slice(-8);
+  }
+
+  function copyTxHash() {
+    if (!lastTxHash) return;
+    navigator.clipboard.writeText(lastTxHash).then(() => {
+      const fb = document.getElementById('copyFeedback');
+      fb.classList.add('show');
+      setTimeout(() => fb.classList.remove('show'), 1200);
+    });
   }
 
   function renderHistory() {
@@ -344,7 +807,7 @@
       <tr>
         <td>${h.round}</td>
         <td>${h.requester_last_offer}</td>
-        <td>${h.status}</td>
+        <td class="status-${h.status}">${h.status}</td>
         <td>${h.recommended_price}</td>
       </tr>
     `).join('');
@@ -352,18 +815,30 @@
 
   function newNegotiation() {
     history = [];
+    lastChallenge = null;
+    lastRequestBody = null;
     renderHistory();
     document.getElementById('round').value = 0;
     document.getElementById('requester_last_offer').value = '';
+    syncRoundGatedField();
     showPanel('panel402', false);
     showPanel('errorPanel', false);
-    showPanel('responseSection', false);
+    showPanel('paymentConfirm', false);
+    clearLog();
   }
+
+  // ---------- payments log ----------
 
   async function refreshPaymentsLog() {
     const body = document.getElementById('paymentsBody');
     try {
       const res = await fetch('/payments/log');
+      if (res.status === 404) {
+        body.innerHTML = paymentMode === 'okx-x402'
+          ? '<tr><td colspan="3" class="muted">n/a in okx-x402 mode — verify via tx_hash above.</td></tr>'
+          : '<tr><td colspan="3" class="muted">Not available.</td></tr>';
+        return;
+      }
       const data = await res.json();
       const payments = data.payments || [];
       if (payments.length === 0) {
@@ -372,8 +847,8 @@
       }
       body.innerHTML = payments.map((p) => `
         <tr>
-          <td>${p.timestamp}</td>
-          <td class="mono">${p.mockTxHash}</td>
+          <td>${p.timestamp.slice(11, 19)}</td>
+          <td class="mono-trunc">${truncateHash(p.mockTxHash)}</td>
           <td>${p.amount !== undefined ? p.amount : '—'}</td>
         </tr>
       `).join('');
@@ -382,22 +857,46 @@
     }
   }
 
+  // ---------- mode + health ----------
+
   async function loadMode() {
     const badge = document.getElementById('modeBadge');
     try {
       const res = await fetch('/config/mode');
       const data = await res.json();
-      const mode = data.paymentMode || 'unknown';
-      badge.textContent = 'MODE: ' + mode.toUpperCase();
-      badge.className = 'mode-badge ' + (mode === 'mock-x402' ? 'mode-mock' : 'mode-live');
+      paymentMode = data.paymentMode || 'unknown';
+      badge.textContent = 'MODE: ' + paymentMode.toUpperCase();
+      badge.className = 'badge ' + (paymentMode === 'mock-x402' ? 'badge-mock' : paymentMode === 'okx-x402' ? 'badge-live' : 'badge-unknown');
     } catch (err) {
-      badge.textContent = 'MODE: UNKNOWN (failed to load)';
-      badge.className = 'mode-badge mode-unknown';
+      badge.textContent = 'MODE: UNKNOWN';
+      badge.className = 'badge badge-unknown';
     }
   }
 
+  async function checkHealth() {
+    const dot = document.getElementById('healthDot');
+    const text = document.getElementById('healthText');
+    try {
+      const res = await fetch('/health', { cache: 'no-store' });
+      if (res.ok) {
+        dot.className = 'dot dot-on';
+        text.textContent = 'server: online';
+      } else {
+        dot.className = 'dot dot-off';
+        text.textContent = 'server: error ' + res.status;
+      }
+    } catch (err) {
+      dot.className = 'dot dot-off';
+      text.textContent = 'server: unreachable';
+    }
+  }
+
+  document.getElementById('endpointUrl').textContent = window.location.origin;
+
   loadMode();
+  checkHealth();
   refreshPaymentsLog();
+  setInterval(checkHealth, 5000);
 </script>
 </body>
 </html>
